@@ -695,7 +695,10 @@ A closed form (VisualGeometryToolkitCore's `ClosedFormKind`): the field of `fiel
 degree whose control points fit a function `f(𝐩)` of the sensor position (COLMAP pixels) by least squares, over the part
 of the sensor `camera` (a VisualGeometryToolkitCore `BoundedCamera`) images,
 
-    solve(EstimationProblem(typeof(field), (f, field, camera)), VignettingLeastSquares(; samples))
+    solve(EstimationProblem(typeof(field), (f, field), (; camera)), VignettingLeastSquares(; samples))
+
+The data are the function and the field to fit; the camera is the problem's context `p` (it bounds where `f` is sampled, as K
+does a calibrated problem), read by VisualGeometryToolkitCore's `read_context` (a missing or unknown key is an `ArgumentError`).
 
 `f` is sampled at the centres of `samples` pixels per axis of the camera's sensor, evenly spaced, that lie in its
 `imaged_region` (the sensor ∩ its lens coverage ∩ its model's valid domain: VisualGeometryToolkitCore's
@@ -711,7 +714,7 @@ field radius, so its outer control points are not sampled by the imaged region; 
 camera = BoundedCamera(model, Size2(320, 240))
 t = TensorProductVignetting((4, 4), Rect(0, 0, 320, 240); degree = 2)
 plane(𝐩) = 0.9 + 1.0e-4 * 𝐩[1] - 2.0e-4 * 𝐩[2]
-v = solve(EstimationProblem(typeof(t), (plane, t, camera)), VignettingLeastSquares()).u   # v(𝐩) ≈ plane(𝐩)
+v = solve(EstimationProblem(typeof(t), (plane, t), (; camera)), VignettingLeastSquares()).u   # v(𝐩) ≈ plane(𝐩)
 ```
 """
 struct VignettingLeastSquares <: VgtkCore.AbstractEstimationAlgorithm
@@ -722,9 +725,11 @@ VignettingLeastSquares(; samples::Integer = 33) =
     throw(ArgumentError("VignettingLeastSquares: `samples` must be at least 2 per axis, got $samples"))
 VgtkCore.estimator_kind(::VignettingLeastSquares) = VgtkCore.ClosedFormKind()
 
-function VgtkCore.__solve(prob::VgtkCore.EstimationProblem{V, <:Tuple{Any, V, VgtkCore.BoundedCamera}, VgtkCore.NullParameters},
-                          alg::VignettingLeastSquares) where {V <: AbstractVignetting}
-    (f, field, camera) = prob.f
+function VgtkCore.__solve(prob::VgtkCore.EstimationProblem{V, <:Tuple{Any, V}}, alg::VignettingLeastSquares) where {V <: AbstractVignetting}
+    (f, field) = prob.f
+    camera = VgtkCore.read_context(prob.p, (:camera,), (;), "VignettingLeastSquares").camera
+    camera isa VgtkCore.BoundedCamera || throw(ArgumentError(
+        "VignettingLeastSquares: the context's `camera` is a VisualGeometryToolkitCore BoundedCamera (its imaged region bounds the samples), got a $(typeof(camera))"))
     _check_least_squares_field(field)
     us = _fit_samples(camera, alg.samples)
     A = Matrix{Float64}(undef, length(us), length(control_points(field)))   # the design matrix, one sample per row

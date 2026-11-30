@@ -53,7 +53,8 @@ radial chart a type. Float64 values move only by the Λ rewrite's rounding.
 - `diffuse_weight(material)`. `Material` and `with_vignetting` are exported.
 - `VignettingLeastSquares(; samples = 33)`, exported: the closed form (VisualGeometryToolkitCore's `ClosedFormKind`) that
   fits a field's control points to a function of the sensor position over the part of the sensor a camera images,
-  `solve(EstimationProblem(typeof(field), (f, field, camera)), VignettingLeastSquares(; samples))`, its `u` the fitted
+  `solve(EstimationProblem(typeof(field), (f, field), (; camera)), VignettingLeastSquares(; samples))` (the camera the
+  problem's context `p`, as K is a calibrated problem's: it bounds where `f` is sampled), its `u` the fitted
   field and `n` the samples (`samples ≥ 2`, an `ArgumentError` otherwise). `f` is sampled at the centres of `samples`
   pixels per axis of the camera's sensor that lie in its `imaged_region` (VisualGeometryToolkitCore's `pixel_centers`):
   no sample off the sensor or outside the lens model's valid domain (the internal least squares it replaces sampled a

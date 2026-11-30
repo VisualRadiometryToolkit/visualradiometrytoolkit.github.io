@@ -68,7 +68,7 @@ end
                                      EstimationProblem, ClosedFormKind, estimator_kind, solve
     import VisualGeometryToolkitCore as VgtkCore
     using StaticArrays: SVector
-    least_squares(f, field, camera; kw...) = solve(EstimationProblem(typeof(field), (f, field, camera)), VignettingLeastSquares(; kw...))
+    least_squares(f, field, camera; kw...) = solve(EstimationProblem(typeof(field), (f, field), (; camera)), VignettingLeastSquares(; kw...))
 
     K = CameraCalibrationMat(412.0, 0.0, 0.0, 0.0, 412.0, 0.0, 150.0, 110.0, 1.0)
     g = BoundedCamera(CameraModel(K; lens = Lens(DoubleSphere(0.25, 0.4))), Size2(320, 240))
@@ -108,6 +108,7 @@ end
     @test err isa ArgumentError && occursin("ProjectiveChart", err.msg)
     @test_throws ArgumentError least_squares(plane, LogVignetting(t), g)
     @test_throws ArgumentError least_squares(plane, t, g; samples = 2)   # 4 samples cannot determine 16 control points
+    @test_throws ArgumentError solve(EstimationProblem(typeof(t), (plane, t)), VignettingLeastSquares())   # the camera is the context's: required
 end
 
 @testitem "physical forms: a camera's lengths" begin
