@@ -94,9 +94,10 @@ end
         edited(e) = VgtkIO.edited_copy(e, p)
         N = n_nodes(f)
         # a weight's row (σ²-scaled: far below the affine rows, which a check of the whole matrix would let it hide under)
-        # and an affine row, each one entry off by 1e-6 of itself: refused, naming the row
-        @test_throws r"row 2 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> t["focus"]["system"][2][5] *= 1 + 1.0e-6))
-        @test_throws r"row 27 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> t["focus"]["system"][N + 2][3] *= 1 + 1.0e-6))
+        # and an affine row, each with its largest entry off by 1e-6 of itself: refused, naming the row
+        bump(row) = (k = argmax(abs.(row)); row[k] *= 1 + 1.0e-6)
+        @test_throws r"row 2 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> bump(t["focus"]["system"][2])))
+        @test_throws r"row 27 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> bump(t["focus"]["system"][N + 2])))
         # an entry a rounding off (a system solved on another machine): read
         @test load(RadiometricCameraModel, edited(t -> t["focus"]["system"][2][5] = nextfloat(t["focus"]["system"][2][5]))) isa RadiometricCameraModel
     end
