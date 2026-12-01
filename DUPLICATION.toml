@@ -10,6 +10,24 @@
 # documented with `VisualGeometryToolkitCore.check_duplication`.
 #
 # No entries: nothing in this repository restates a concept another package of
-# the stack owns. During the migration (docs/design/inventory.md) a type that
+# the stack owns.
+#
+# THE ONE APPROVED EXCEPTION, recorded here as a comment because the gate reads
+# Julia files only (an entry would match nothing and be reported stale):
+# VisualRadiometryToolkitIO/mitsuba/vrtk_sensor.py, the Mitsuba 3 sensor, is a
+# second implementation, in Python and Dr.Jit, of the evaluation of a
+# radiometric camera that VisualRadiometryToolkitCore and
+# VisualGeometryToolkitCore own: the spline lens's back-projection
+# (`chief_ray`: K⁻¹, the lattice window and its cubic weights), the focus
+# surface (`tps_evaluate`), the back-projection from the aperture
+# (`aperture_direction`), the vignetting fields (`bspline_basis`,
+# `clamped_knots`, `projective_knots`, the radial charts) and `world_ray`. The
+# owner approved it on 2026-12-01 (a renderer outside Julia evaluates the
+# camera from its exported parameters, exactly and differentiably), for that
+# evaluation only. It is held to the owners' evaluation ray by ray by the
+# permanent test "mitsuba sensor: per-pixel cross-check against
+# VisualRadiometryToolkitCore" (VisualRadiometryToolkitIO/test/mitsuba_tests.jl;
+# its tolerances are stated there). A change to any of those functions changes
+# the sensor in the same commit, and the cross-check holds them together. During the migration (docs/design/inventory.md) a type that
 # moves here is REMOVED from its old owner in the same release cascade; it is
 # never listed here as a tolerated copy.

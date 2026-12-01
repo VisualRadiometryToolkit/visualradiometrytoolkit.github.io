@@ -65,11 +65,8 @@ Write an `EnvironmentLight` of a `SphericalHarmonicMap` as a
 convention stated, in `units.radiance` ("relative").
 `VisualGeometryToolkitIO.load(EnvironmentLight, path)` gives the same light back.
 """
-function VgtkIO.save(path::AbstractString, light::EnvironmentLight{<:SphericalHarmonicMap}; length_unit::Units = mm, provenance::NamedTuple = (;))
-    s = VgioStyle(; length_unit)
-    VgtkIO.write_kind(path, ENVIRONMENT_LIGHT_KIND, JSON.lower(s, light); style = s, provenance)
-    return nothing
-end
+VgtkIO.save(path::AbstractString, light::EnvironmentLight{<:SphericalHarmonicMap}; length_unit::Units = mm, provenance::NamedTuple = (;)) =
+    _save_body(path, ENVIRONMENT_LIGHT_KIND, light, length_unit, provenance)
 
 # The light's body (no `schema`, no `length_unit`: the enclosing record's): its centre and radius in the style's
 # length unit, decimal-exact; a plain light is refused, naming `with_unit(light, m)`.
@@ -97,10 +94,7 @@ end
 Read a `vgio/environment_light/v2.0` file: the light `save` wrote, its centre
 and radius lengths in metres. A v1 file is read through its version step.
 """
-function VgtkIO.load(::Type{EnvironmentLight}, path::AbstractString)
-    d = VgtkIO.read_kind(path, ENVIRONMENT_LIGHT_KIND)
-    return JSON.lift(VgioStyle(d), EnvironmentLight, d::Record)
-end
+VgtkIO.load(::Type{EnvironmentLight}, path::AbstractString) = _load_body(EnvironmentLight, path, ENVIRONMENT_LIGHT_KIND)
 
 # --- vgio/environment_light/v1 → v2.0 ---------------------------------------------
 # The envelope (its coefficients' radiance "relative", as v1 left them in the caller's units); `l_max` → `max_degree`,

@@ -13,14 +13,15 @@
     using Test, Aqua, ExplicitImports, JET
     import VisualGeometryToolkitCore as VgtkCore
     using VisualRadiometryToolkitCore: AbstractVignetting, TensorProductVignetting, RadialVignetting, LogVignetting, EnvironmentLight,
-        BinnedRadialProfile
+        BinnedRadialProfile, RadiometricCameraModel
     VgtkCore.test_quality_gates(
         VisualRadiometryToolkitIO;
         jet_bound = 0,
         # This package is the file side of VisualRadiometryToolkitCore: the `lower`/`lift` of that package's types on
         # VisualGeometryToolkitIO's style, and their methods of its `load` and `save` (declared extension points), are
         # this package's to define. Aqua's piracy check owns a type by its module, so the types are named as its own.
-        treat_as_own = [AbstractVignetting, TensorProductVignetting, RadialVignetting, LogVignetting, EnvironmentLight, BinnedRadialProfile],
+        treat_as_own = [AbstractVignetting, TensorProductVignetting, RadialVignetting, LogVignetting, EnvironmentLight, BinnedRadialProfile,
+                        RadiometricCameraModel],
         stack_extra = # this repository's rows of the allow-list, kept with VisualRadiometryToolkitCore (the workspace is the unit tested)
         joinpath(dirname(pkgdir(VisualRadiometryToolkitIO)), "VisualRadiometryToolkitCore", "configs", "stack_dependencies.toml"),
     )

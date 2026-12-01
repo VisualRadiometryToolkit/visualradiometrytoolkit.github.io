@@ -39,6 +39,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "The kinds" => "guide/kinds.md",
+        "Rendering with Mitsuba 3" => "guide/mitsuba.md",
         "API Reference" => "api.md",
     ],
 )

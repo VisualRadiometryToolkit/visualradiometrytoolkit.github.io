@@ -21,6 +21,14 @@ VgtkIO.save(::AbstractString, ::EnvironmentLight{<:SphericalHarmonicMap})
 VgtkIO.load(::Type{EnvironmentLight}, ::AbstractString)
 VgtkIO.save(::AbstractString, ::BinnedRadialProfile)
 VgtkIO.load(::Type{BinnedRadialProfile}, ::AbstractString)
+VgtkIO.save(::AbstractString, ::RadiometricCameraModel)
+VgtkIO.load(::Type{RadiometricCameraModel}, ::AbstractString)
+```
+
+## The Mitsuba 3 sensor
+
+```@docs
+mitsuba_sensor_plugin
 ```
 
 ## The kinds and their tables
@@ -29,9 +37,11 @@ VgtkIO.load(::Type{BinnedRadialProfile}, ::AbstractString)
 VIGNETTING_KIND
 ENVIRONMENT_LIGHT_KIND
 RADIAL_PROFILE_KIND
+RADIOMETRIC_CAMERA_KIND
 VIGNETTING_BODY
 ENVIRONMENT_LIGHT_BODY
 RADIAL_PROFILE_BODY
+RADIOMETRIC_CAMERA_BODY
 migrate_vignetting_body
 json_schemas
 ```

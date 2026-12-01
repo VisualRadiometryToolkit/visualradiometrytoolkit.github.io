@@ -54,7 +54,8 @@ end
 @testitem "kinds: the published JSON Schemas are the generator's output" setup = [VRIoFixtures] begin
     import VisualRadiometryToolkitIO
     schemas = VisualRadiometryToolkitIO.json_schemas()
-    @test first.(schemas) == ["vgio/environment_light/v2.0.json", "vgio/radial_profile/v1.0.json", "vgio/vignetting/v2.0.json"]
+    @test first.(schemas) == ["vgio/environment_light/v2.0.json", "vgio/radial_profile/v1.0.json", "vgio/vignetting/v2.0.json",
+                              "vrtk/radiometric_camera/v1.0.json"]
     dir = joinpath(pkgdir(VisualRadiometryToolkitIO), "docs", "src", "schemas")
     published = String[]
     for (root, _, files) in walkdir(dir), f in files
@@ -67,7 +68,7 @@ end
         # (regenerate: write(joinpath(dir, path), JSON.json(schema; pretty = 4)) for each pair of json_schemas())
         @test read(joinpath(dir, path), String) == JSON.json(schema; pretty = 4)
     end
-    v = last(last(schemas))                                   # the vignetting body: one definition, a log field's spline refers to it
+    v = last(schemas[3])                                      # the vignetting body: one definition, a log field's spline refers to it
     @test v["properties"]["vignetting"] == Dict("\$ref" => "#/\$defs/vignetting") && length(v["\$defs"]["vignetting"]["oneOf"]) == 3
 end
 

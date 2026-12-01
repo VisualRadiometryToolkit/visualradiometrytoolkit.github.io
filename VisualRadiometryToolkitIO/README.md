@@ -13,6 +13,10 @@ value that was written. The files use the envelope and the schema rules of
 each file declares its units and conventions, and every earlier schema version
 a published file holds still loads.
 
+It also exports a radiometric camera's model parameters for a renderer outside
+Julia, and ships a [Mitsuba 3](https://www.mitsuba-renderer.org) sensor that
+renders through the exported camera (`mitsuba/vrtk_sensor.py`).
+
 ## Installation
 
 ```julia-repl
@@ -45,8 +49,10 @@ VgtkIO.validate(path) == "vignetting"                      # true
 ## Documentation
 
 - [The kinds](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/guide/kinds/):
-  the three file kinds, what each holds, earlier versions, and how another
+  the file kinds, what each holds, earlier versions, and how another
   package's record embeds one of these values.
+- [Rendering with Mitsuba 3](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/guide/mitsuba/):
+  the camera's export and the Mitsuba 3 sensor.
 - [API Reference](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/api/).
 
 The [portal](https://visualradiometrytoolkit.github.io) links the packages of

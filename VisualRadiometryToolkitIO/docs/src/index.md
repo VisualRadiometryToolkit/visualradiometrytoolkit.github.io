@@ -19,6 +19,10 @@ version a published file holds still loads).
 - the tables of the three bodies, for a record of another package that embeds
   a vignetting, a light or a radial profile
   ([Embedding a body in another record](@ref));
+- the export of a radiometric camera's model parameters, the
+  `vrtk/radiometric_camera` kind, and a Mitsuba 3 sensor that renders through
+  it — the camera's lens, focus surface, aperture and vignetting, checked ray
+  by ray against VisualRadiometryToolkitCore ([Rendering with Mitsuba 3](@ref));
 - a published JSON Schema of every kind ([JSON Schemas](@ref)).
 
 ## Installation
@@ -60,6 +64,7 @@ reader checks and published with this manual:
 | [`vgio/environment_light/v2.0.json`](schemas/vgio/environment_light/v2.0.json) |
 | [`vgio/radial_profile/v1.0.json`](schemas/vgio/radial_profile/v1.0.json) |
 | [`vgio/vignetting/v2.0.json`](schemas/vgio/vignetting/v2.0.json) |
+| [`vrtk/radiometric_camera/v1.0.json`](schemas/vrtk/radiometric_camera/v1.0.json) |
 
 [`json_schemas`](@ref VisualRadiometryToolkitIO.json_schemas) returns them; a
 test holds the published files to the generator's output.
@@ -67,7 +72,8 @@ test holds the published files to the generator's output.
 ## Documentation
 
 - **Explanation and how-to**: [The kinds](@ref), what each kind holds, where
-  the kinds came from, and how a record of another package embeds a body.
+  the kinds came from, and how a record of another package embeds a body;
+  [Rendering with Mitsuba 3](@ref), the camera's export and its sensor.
 - **Reference**: the [API Reference](@ref).
 
 ## Citing
