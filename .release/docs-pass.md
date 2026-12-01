@@ -1,4 +1,11 @@
-docs-pass: 84bc931
+docs-pass: 93c35fe
+landing: this repository's `site/` (its "Get started" lead names the packages' version)
+
+# VisualRadiometryToolkitIO 0.2.0 — at 93c35fe (the radiometric camera export, the Mitsuba 3 sensor)
+
+New guide page guide/mitsuba.md, the kinds page, the API page, the index, the README and the CHANGELOG describe the kind `vrtk/radiometric_camera/v1.0`, its `save`/`load`, the sensor `vrtk_radiometric` (box filter, one-pixel differentials, the computer-vision camera frame of `to_world`, spline and pinhole lenses only, which integrators differentiate the camera) and the driver. Its JSON Schema is generated into docs/src/schemas. Two independent reviews addressed (f9ec8d1..7985962). Gated green at 7985962: IO and Core suites with their docs, readme, naming and agent-docs items, argorder, registration-lint, the IO manual built (checkdocs, doctests, linkcheck) — job 14970; the Mitsuba cross-check and selftest on cuda_ad_rgb — job 14978. The release commit changes only the version, the CHANGELOG heading and the site line.
+
+# (previous record) docs-pass: 84bc931
 landing: this repository's `site/` (its "Get started" lead names the packages' version)
 
 # VisualRadiometryToolkitCore 0.3.0, VisualRadiometryToolkitIO 0.1.3 — at 84bc931 (the default spectral sensitivity renamed)
