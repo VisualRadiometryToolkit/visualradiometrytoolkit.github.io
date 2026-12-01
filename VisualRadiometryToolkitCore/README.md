@@ -1,6 +1,7 @@
 # VisualRadiometryToolkitCore.jl
 
 [![CI](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml)
+[![Docs: stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/stable/)
 [![Docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/dev/)
 [![Coverage](https://codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/branch/main/graph/badge.svg?flag=VisualRadiometryToolkitCore)](https://app.codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io?flags%5B0%5D=VisualRadiometryToolkitCore)
 
@@ -52,16 +53,16 @@ d ≈ (𝐟 - 𝐚) / norm(𝐟 - 𝐚)                              # true
 
 ## Documentation
 
-- [Design](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/dev/guide/design/):
+- [Design](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/stable/guide/design/):
   how a radiometric camera is composed from a geometric camera, and the rules
   its parts follow.
-- [API Reference](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/dev/api/):
+- [API Reference](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/stable/api/):
   the camera, its focus surface, the sensor's quadrature rules and the
   vignetting fields.
-- [API Reference: the scene](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/dev/api_scene/):
+- [API Reference: the scene](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/stable/api_scene/):
   lights, materials and textured targets.
 
-[VisualRadiometryToolkitIO](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/)
+[VisualRadiometryToolkitIO](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/stable/)
 saves and loads the vignetting fields, environment lights and radial profiles
 of this package. The conventions (naming, frames, units) are those of
 VisualGeometryToolkitCore, stated on its

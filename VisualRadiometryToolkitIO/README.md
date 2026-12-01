@@ -1,12 +1,13 @@
 # VisualRadiometryToolkitIO.jl
 
 [![CI](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml)
+[![Docs: stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/stable/)
 [![Docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/)
 [![Coverage](https://codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/branch/main/graph/badge.svg?flag=VisualRadiometryToolkitIO)](https://app.codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io?flags%5B0%5D=VisualRadiometryToolkitIO)
 
 VisualRadiometryToolkitIO saves and loads the vignetting fields, environment
 lights and measured radial profiles of
-[VisualRadiometryToolkitCore](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/dev/)
+[VisualRadiometryToolkitCore](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitCore/stable/)
 as self-describing JSON files, and a value read back from a file equals the
 value that was written. The files use the envelope and the schema rules of
 [VisualGeometryToolkitIO](https://visualgeometrytoolkit.github.io/VisualGeometryToolkitIO/):
@@ -48,12 +49,12 @@ VgtkIO.validate(path) == "vignetting"                      # true
 
 ## Documentation
 
-- [The kinds](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/guide/kinds/):
+- [The kinds](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/stable/guide/kinds/):
   the file kinds, what each holds, earlier versions, and how another
   package's record embeds one of these values.
-- [Rendering with Mitsuba 3](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/guide/mitsuba/):
+- [Rendering with Mitsuba 3](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/stable/guide/mitsuba/):
   the camera's export and the Mitsuba 3 sensor.
-- [API Reference](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/dev/api/).
+- [API Reference](https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/stable/api/).
 
 The [portal](https://visualradiometrytoolkit.github.io) links the packages of
 the Visual Radiometry Toolkit.

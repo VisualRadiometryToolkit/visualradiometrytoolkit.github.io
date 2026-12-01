@@ -22,9 +22,9 @@ touch "$out/.nojekyll"   # GitHub Pages serves the files as they are (no Jekyll 
 
 # The JSON Schemas at their `$id`s (<out>/schemas/<kind>/v<major>.<minor>.json): every schema a released version's docs
 # publish (<Package>/vX.Y.Z/schemas/), so an unreleased schema is never served at its `$id`. A schema file never changes
-# (a changed schema is a new version, a new file), so the union over the releases is the set of published schemas.
-for d in "$out"/VisualRadiometryToolkit*/v[0-9]*.[0-9]*.[0-9]*/schemas; do
-    [ -d "$d" ] || continue
+# (a changed schema is a new version, a new file), so the union over the releases is the set of published schemas, taken
+# in version order (the newest release's copy of a file wins).
+for d in $(ls -d "$out"/VisualRadiometryToolkit*/v[0-9]*.[0-9]*.[0-9]*/schemas 2>/dev/null | sort -V); do
     mkdir -p "$out/schemas"
     cp -r "$d"/. "$out/schemas/"
 done
