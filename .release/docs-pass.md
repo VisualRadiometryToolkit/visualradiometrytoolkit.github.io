@@ -1,4 +1,16 @@
-docs-pass: b0deccd
+docs-pass: 84bc931
+landing: this repository's `site/` (its "Get started" lead names the packages' version)
+
+# VisualRadiometryToolkitCore 0.3.0, VisualRadiometryToolkitIO 0.1.3 — at 84bc931 (the default spectral sensitivity renamed)
+
+`NoSpectralSensitivity` is `BroadbandSensitivity`, no alias. Every mention outside the CHANGELOGs follows: the type's
+docstring and the abstract type's, the camera's docstring, the module docstring, the API page's camera paragraph and
+"Spectral sensitivity" section, the Design guide's parts table, the export comments, the test item. Searched: src, test,
+docs, both READMEs, the site and docs/design for the old name (no hit outside the CHANGELOGs). The READMEs' examples do
+not name it. Gated green: both suites with their `docs`, `readme`, `naming` and `agent docs` items, both manuals built
+(checkdocs, doctests, linkcheck) — job 14610. The site's "Get started" version line is updated with the release.
+
+# (previous record) docs-pass: b0deccd
 landing: this repository's `site/` (its "Get started" lead names the packages' version)
 
 # VisualRadiometryToolkitCore 0.2.0, VisualRadiometryToolkitIO 0.1.2 on the Core 0.14 stack — at b0deccd (the [sources] removed and the floors raised since e6e85f7: Project.toml only)
