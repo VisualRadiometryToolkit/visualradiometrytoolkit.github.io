@@ -7,12 +7,17 @@ The export of a radiometric camera to a renderer outside Julia, and a Mitsuba 3 
 - **`vrtk/radiometric_camera/v1.0`**, a new kind: a `RadiometricCameraModel`'s model parameters — its geometric camera
   (VisualGeometryToolkitIO's bounded camera body: image size, K, the lens record, a spline lens's lattice included), its
   aperture radius, its focus surface (nodes, nodal inverse focus distances and the spline system's map to the spline's
-  coefficients, so a reader outside Julia evaluates it without a solve), its vignetting (absent for `NoVignetting`) and
+  coefficients, so a reader outside Julia evaluates it without a solve; `load` checks it against the nodes' system, row
+  by row and in the surface it evaluates), its vignetting (absent for `NoVignetting`; a radial profile on its chart's
+  knots: the body holds none) and
   its spectral sensitivity, the broadband one. `VgtkIO.save(path, camera)` and `VgtkIO.load(RadiometricCameraModel,
   path)`; the kind's table `RADIOMETRIC_CAMERA_KIND` and the body's `RADIOMETRIC_CAMERA_BODY`; its JSON Schema.
 - **The Mitsuba 3 sensor** `vrtk_radiometric` (`mitsuba/vrtk_sensor.py`, Python and Dr.Jit; its path
   `mitsuba_sensor_plugin()`): a film sample and an aperture sample to the camera's ray, the vignetting as the ray's
-  weight, a box pixel filter; differentiable in the camera's parameters. It is a second implementation of the
+  weight, a box pixel filter (another filter is refused); its rays are differentiable in the camera's parameters,
+  and so is a render with the `path` and `direct_projective` integrators (the radiative backpropagation integrators
+  differentiate the scene with the camera fixed, not the camera). It refuses a record it cannot honour (an unknown
+  key, layout or size). It is a second implementation of the
   camera's evaluation (the owner's exception to the one-implementation rule, 2026-12-01), held to
   VisualRadiometryToolkitCore ray by ray by the test `mitsuba sensor: per-pixel cross-check`.
 - `examples/mitsuba_render.jl` and `mitsuba/render_plane.py`: export a camera and render a textured plane through it.

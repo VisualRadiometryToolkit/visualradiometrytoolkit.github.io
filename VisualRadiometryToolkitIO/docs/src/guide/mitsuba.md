@@ -36,9 +36,19 @@ image size is the camera's). The file holds:
 
 `system` is the spline system of the nodes
 (VisualGeometryToolkitCore's `ThinPlateSplineSystem`): a reader outside Julia
-evaluates the focus surface from it without solving the system. `load`
-rebuilds the system from the nodes and refuses a file whose `system` differs
-from it. The file's JSON Schema is
+(the sensor) evaluates the focus surface from the stated `system`, without
+solving it, while `load` rebuilds the system from the nodes and evaluates
+that. So `load` holds the two together: it refuses a file whose `system`
+differs from the rebuilt one in any row by more than 1e-9 of that row's
+largest entry (the weights' rows are many orders below the affine rows), or
+whose stated system evaluates the surface, on a 9 × 9 grid of the image and at
+the nodes, more than 1e-9 of the largest nodal value away from the rebuilt
+one.
+
+The record is the camera's double-precision model, and holds only what a
+reader rebuilds exactly: a camera in another element type (a device copy) is
+refused by `save`, and so is a radial vignetting on knots other than its
+chart's rule (the body holds no knots). The file's JSON Schema is
 [`vrtk/radiometric_camera/v1.0.json`](../schemas/vrtk/radiometric_camera/v1.0.json).
 
 ## The sensor
@@ -68,7 +78,12 @@ The sensor maps a film sample and an aperture sample to a ray as
 VisualRadiometryToolkitCore's image formation does:
 
 - the sensor position 𝐩 = the film sample scaled to the image, `[0, W] × [0, H]`
-  in COLMAP pixels (a box pixel filter: 𝐩 uniform over the pixel);
+  in COLMAP pixels (with a crop window, scaled to the window and offset by it).
+  The film's reconstruction filter must be the box filter, sampling no border
+  (`"rfilter": {"type": "box"}`; hdrfilm's default is a Gaussian): then 𝐩 is
+  uniform over the pixel and the pixel's estimate is its footprint's mean. Any
+  other filter would mix neighbouring pixels' flux in, and the sensor refuses
+  it;
 - the unit-disc point â from the aperture sample (uniform over the disc) and
   the aperture point 𝐚 = r â in the plane z = 0;
 - the direction `normalize(d̂(𝐩) − t̂(𝐩) 𝐚)`, d̂ the unit chief direction of the
@@ -90,14 +105,51 @@ camera's image size.
 **Supported lenses.** A spline lens (VisualGeometryToolkitCore's
 `SplineLens`; a position whose window holds an absent node gets weight 0) and
 the perspective lens (`{"perspective": []}`). Another lens record is refused
-by name.
+by name. A lens coverage and a sensor pitch in the camera body are not read
+(a back-projection reads neither).
 
-**Differentiable.** The sensor's parameters — the spline lens's controls
-(`lens.controls_x`, `_y`, `_z`), the focus surface's nodal values
-(`focus.parameters`), the vignetting's control points
-(`vignetting.control_points`) and the aperture radius (`aperture_radius`) —
-are Dr.Jit arrays in `mi.traverse(scene)`, so a differentiable render
-(`prb`, `prbvolpath`) reaches them.
+**What the sensor refuses.** A record of another kind or major version; a key
+it does not read, in any minor version (a later minor version without new keys
+is read); another pixel frame (the sensor reads COLMAP pixels), lattice layout
+or matrix layout; a focus system, nodal-value list or tensor-product knot
+vector whose size does not fit; a film of another size than the camera's
+image; a reconstruction filter other than the box. A relative `filename` is
+resolved through Mitsuba's file resolver (the scene's search path).
+
+**What the sensor is not.** It generates rays (`sample_ray`) and nothing else:
+it has no ray differentials (Mitsuba's default, so texture lookups are not
+filtered by a ray's footprint, crop or none), and no `sample_direction` or
+`eval`, so integrators that connect paths to the sensor (the particle tracer,
+bidirectional methods) do not work with it.
+
+**Parameters and gradients.** The sensor's parameters are Dr.Jit arrays in
+`mi.traverse(scene)` under the sensor's id: `aperture_radius` (metres),
+`focus.parameters` (the nodal inverse focus distances t̂ᵢ, the record's
+order), `lens.controls_x`, `_y`, `_z` (the spline lens's direction controls,
+row by row over the lattice, NaN at an absent node) and
+`vignetting.control_points` (`vec(control_points)`: a tensor-product
+surface's column by column, `Pᵢⱼ` at `i + (j − 1)·nx`; a radial profile's in
+order; a log field's, its spline's). `params[key] = value; params.update()`
+changes the rays. What is differentiable, checked against finite differences
+(the test `mitsuba sensor: its refusals, …`):
+
+- the rays themselves: `sample_ray`'s origin, direction and weight in every
+  parameter;
+- a render with the `path` or `direct_projective` integrator (Dr.Jit's
+  automatic differentiation through the whole render): the spline lens's
+  controls and the vignetting's control points;
+- a scene parameter (a material, a medium) with the exported camera fixed,
+  with any integrator, `prb` and `prbvolpath` included: the camera generates
+  the rays and is not itself differentiated — the use of an exported camera to
+  estimate a scene.
+
+Not differentiable: the camera's parameters through the radiative
+backpropagation integrators (`prb`, `prb_basic`, `prbvolpath`). They generate
+their rays with gradients suspended: enabling a gradient on a sensor parameter
+fails inside `prb` and `prb_basic` and is dropped (or, for the vignetting,
+wrong) in `prbvolpath`. Differentiating the camera through radiative
+backpropagation would need an integrator that keeps the ray generation in the
+gradient.
 
 ## The cross-check
 
@@ -106,8 +158,13 @@ Python: the one exception to the toolkit's one-implementation rule. It
 evaluates in double precision in the operations of the Julia code, and the
 test `mitsuba sensor: per-pixel cross-check` holds it to
 VisualRadiometryToolkitCore ray by ray, on 13 × 11 film samples × 5 aperture
-samples of each test camera (a spline lens with an absent node and a pinhole;
-every vignetting field and none; a focus surface that varies):
+samples of each test camera — spline lenses (one with an absent node, one
+whose calibrated area leaves the image's border to the lattice's
+continuation), pinholes (one with skew, one with a lens coverage), every
+vignetting field (a tensor-product box the image leaves, a radial profile the
+image's corners exceed, log fields of both) and none, a focus surface that
+varies — with a rigid pose in metres, and for two of them with a film crop, a
+scaled pose and a scene in millimetres:
 
 | Compared | Tolerance |
 |---|---|
@@ -119,8 +176,11 @@ every vignetting field and none; a focus surface that varies):
 
 It runs wherever a Python with Mitsuba 3 is found (the environment variable
 `VRTK_MITSUBA_PYTHON`, else `python3`) and is skipped, saying so, elsewhere;
-`VRTK_MITSUBA_VARIANT` picks the variant (`llvm_ad_rgb` by default; on a GPU,
-`cuda_ad_rgb` holds the same tolerances).
+`VRTK_MITSUBA_VARIANT` picks the variant (`llvm_ad_rgb` by default; the
+release gate also runs it in `cuda_ad_rgb` on a GPU). The sensor traces its
+evaluation with Dr.Jit's fast math off: with it, the CUDA backend divides by a
+square root through an approximate reciprocal square root, about 1e-6 in
+double precision.
 
 ## A render, end to end
 

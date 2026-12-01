@@ -78,3 +78,50 @@ end
         @test b.focus.nodes == c.focus.nodes && b.focus.t̂_i == c.focus.t̂_i && b.vignetting == c.vignetting && b.aperture_radius == c.aperture_radius
     end
 end
+
+@testitem "radiometric camera: the focus system is checked row by row and in what it evaluates (a 4256 × 2848 camera)" setup = [VRIoFixtures] begin
+    using VisualRadiometryToolkitCore: RadiometricCameraModel, Focus, FocusSpline, NoVignetting, n_nodes
+    import VisualGeometryToolkitCore as VgtkCore
+    W, H = 4256, 2848
+    g = VgtkCore.BoundedCamera(VgtkCore.CameraModel(VgtkCore.LogicalIntrinsics(VgtkCore.CameraCalibrationMat(
+            SMatrix{3, 3}(1744.0, 0, 0, 0, 1744.0, 0, 2128.3, 1424.1, 1))), VgtkCore.Lens(VgtkCore.Perspective())), VgtkCore.Size2(W, H))
+    f = Focus(FocusSpline(VgtkCore.grid_nodes(5, VgtkCore.Rect(0, 0, W, H))), [1 / (0.3 + 0.02sin(0.7k)) for k in 1:25])
+    c = RadiometricCameraModel(g, f, 0.00086, NoVignetting())
+    mktempdir() do dir
+        p = joinpath(dir, "c.json")
+        save(p, c)
+        @test load(RadiometricCameraModel, p).focus.w == f.w
+        edited(e) = VgtkIO.edited_copy(e, p)
+        N = n_nodes(f)
+        # a weight's row (σ²-scaled: far below the affine rows, which a check of the whole matrix would let it hide under)
+        # and an affine row, each one entry off by 1e-6 of itself: refused, naming the row
+        @test_throws r"row 2 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> t["focus"]["system"][2][5] *= 1 + 1.0e-6))
+        @test_throws r"row 27 of the focus surface's `system`" load(RadiometricCameraModel, edited(t -> t["focus"]["system"][N + 2][3] *= 1 + 1.0e-6))
+        # an entry a rounding off (a system solved on another machine): read
+        @test load(RadiometricCameraModel, edited(t -> t["focus"]["system"][2][5] = nextfloat(t["focus"]["system"][2][5]))) isa RadiometricCameraModel
+    end
+end
+
+@testitem "radiometric camera: only what a reader rebuilds is exported (double precision, a radial profile on its chart's knots); a vrtk record of another kind is refused" setup = [VRIoFixtures, RadiometricCameras] begin
+    using VisualRadiometryToolkitCore: RadiometricCameraModel, RadialVignetting, ProjectiveChart, with_focus, with_vignetting,
+        projective_knots
+    import VisualGeometryToolkitCore as VgtkCore
+    c = last(test_cameras()[2])                    # spline_radial
+    mktempdir() do dir
+        # a camera in single precision (a device copy) is not the model: refused, naming the part
+        @test_throws r"focus surface is Float32" save(joinpath(dir, "f32.json"), with_focus(c, VgtkCore.convert_eltype(Float32, c.focus)))
+        # a radial profile on knots other than its chart's rule would read back as another field: refused
+        P = collect(range(1.0, 0.6; length = 7))
+        odd = RadialVignetting([0, 0, 0, 0, 0.3, 0.45, 0.8, 1, 1, 1, 1.0], SVector(31.7, 24.2), 40.5, P; degree = 3)
+        @test_throws r"knots are not its chart's rule" save(joinpath(dir, "odd.json"), with_vignetting(c, odd))
+        rule = RadialVignetting(VgtkCore.clamped_knots(7, 3, 0.0, 1.0), SVector(31.7, 24.2), 40.5, P; degree = 3)
+        save(joinpath(dir, "rule.json"), with_vignetting(c, rule))
+        @test load(RadiometricCameraModel, joinpath(dir, "rule.json")).vignetting == rule
+        proj = RadialVignetting(projective_knots(9, 3), SVector(31.7, 24.2), 30.0, collect(range(0.0, -0.4; length = 9)); degree = 3, chart = ProjectiveChart())
+        save(joinpath(dir, "proj.json"), with_vignetting(c, proj))
+        @test load(RadiometricCameraModel, joinpath(dir, "proj.json")).vignetting == proj
+        # the owner `vrtk`'s record check reads a radiometric camera, and refuses any other vrtk kind by its schema
+        @test VgtkIO.validate_record(Val(:vrtk), joinpath(dir, "rule.json"), "vrtk/radiometric_camera/v1.0") === nothing
+        @test_throws r"not a kind of VisualRadiometryToolkitIO" VgtkIO.validate_record(Val(:vrtk), joinpath(dir, "rule.json"), "vrtk/light_rig/v1.0")
+    end
+end

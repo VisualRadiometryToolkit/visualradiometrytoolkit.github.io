@@ -21,8 +21,8 @@
 #    `units.pixel`), its nodal values t̂ᵢ in 1/m, and `system`, the (N + 3) × N map of the spline system (row by row) that
 #    takes the nodal values to the spline's weights and affine part, `(w; a₁, a_x, a_y) = system · t̂` — what an
 #    evaluation outside Julia reads instead of solving the system (VisualGeometryToolkitCore's `ThinPlateSplineSystem`
-#    of the nodes, `coeff`). The reader rebuilds the system from the nodes and refuses a `system` that differs from it
-#    (relative 1e-9).
+#    of the nodes, `coeff`). The reader rebuilds the system from the nodes and refuses a `system` that differs from it,
+#    row by row or in the surface it evaluates (`_focus_from_body`).
 #  - `vignetting`: the vignetting body ([`VIGNETTING_BODY`](@ref)); absent for a camera without vignetting.
 #  - `spectral_sensitivity`: the neutral `BroadbandSensitivity`, each colour channel one effective broadband measurement.
 #
@@ -91,8 +91,10 @@ sensitivity, the neutral `BroadbandSensitivity`. Positions in COLMAP pixels (the
 
 The file is what the Mitsuba 3 sensor of this package ([`mitsuba_sensor_plugin`](@ref)) reads: it evaluates the camera
 from it — the ray of a sensor position from an aperture point and the vignetting as the ray's weight.
-`VisualGeometryToolkitIO.load(RadiometricCameraModel, path)` gives the same camera back. A geometric camera that is not
-a `BoundedCamera` is an `ArgumentError`.
+`VisualGeometryToolkitIO.load(RadiometricCameraModel, path)` gives the same camera back. The record is the camera's
+double-precision model and holds only what a reader rebuilds: each of these is an `ArgumentError` — a geometric camera
+that is not a `BoundedCamera`; a part in another element type than `Float64` (a device copy: export the Float64
+camera); a radial vignetting on knots other than its chart's rule (the vignetting body holds no knots).
 """
 VgtkIO.save(path::AbstractString, camera::RadiometricCameraModel; length_unit::Units = mm, provenance::NamedTuple = (;)) =
     _save_body(path, RADIOMETRIC_CAMERA_KIND, camera, length_unit, provenance)
@@ -102,8 +104,10 @@ VgtkIO.save(path::AbstractString, camera::RadiometricCameraModel; length_unit::U
 
 Read a `vrtk/radiometric_camera/v1.0` file: the camera `save` wrote, its positions moved from the file's `units.pixel`
 into COLMAP pixels and its aperture radius in metres. The focus surface is rebuilt from its nodes and nodal values
-(VisualRadiometryToolkitCore's `Focus(FocusSpline(nodes), t̂ᵢ)`); a stated `system` that differs from the nodes' (relative
-1e-9) is an `ArgumentError`.
+(VisualRadiometryToolkitCore's `Focus(FocusSpline(nodes), t̂ᵢ)`). The stated `system` is what a reader outside Julia
+evaluates instead, so it must be the rebuilt one: a row of it more than 1e-9 of the row's largest entry away, or a
+stated system whose surface is more than 1e-9 of the largest nodal value away from the rebuilt one (on a 9 × 9 grid of
+the image and at the nodes), is an `ArgumentError` naming which.
 """
 VgtkIO.load(::Type{RadiometricCameraModel}, path::AbstractString) = _load_body(RadiometricCameraModel, path, RADIOMETRIC_CAMERA_KIND)
 
@@ -112,11 +116,42 @@ function JSON.lower(s::VgioStyle{<:Units}, c::RadiometricCameraModel)
     g = geometric(c)
     g isa BoundedCamera || throw(ArgumentError(
         "save: a radiometric camera record holds a geometric camera bounded by its image (a VisualGeometryToolkitCore BoundedCamera), got a $(typeof(g))"))
-    body = (camera = VgtkIO.camera_json(VgtkIO.pixel_frame(s), g; length_unit = s.length_unit),
+    _check_double(c)
+    _check_rebuilt(c.vignetting)
+    body =(camera = VgtkIO.camera_json(VgtkIO.pixel_frame(s), g; length_unit = s.length_unit),
             aperture = (radius = VgtkIO.write_length(Float64(aperture_radius(c)) * m, s.length_unit),),
             focus = _focus_body(s, focus(c)))
     return merge(body, _vignetting_entry(s, c.vignetting), (spectral_sensitivity = _spectral_sensitivity_body(c.spectral_sensitivity),))
 end
+# The record is the camera's double-precision model: what a reader (this package's `load`, the Mitsuba sensor) evaluates
+# is what the camera in memory evaluates. A camera in another element type (a device copy, `convert_eltype(Float32, …)`,
+# whose focus surface keeps the coefficients it was converted with) is refused, naming the double-precision camera.
+function _check_double(c::RadiometricCameraModel)
+    lens = VgtkCore.model(geometric(c)).lens
+    parts = ("the aperture radius" => typeof(aperture_radius(c)), "the focus surface" => eltype(values(focus(c))),
+             "the geometric camera's K" => eltype(VgtkCore.model(geometric(c)).intrinsics.K),
+             "the spline lens's controls" => (lens isa SplineLens ? eltype(eltype(lens.backward.controls)) : Float64),
+             "the vignetting" => (c.vignetting isa NoVignetting ? Float64 : eltype(control_points(c.vignetting))))
+    for (what, T) in parts
+        T === Float64 || throw(ArgumentError(
+            "save: a radiometric camera record holds the camera's double-precision model; $(what) is $(T): export the Float64 camera"))
+    end
+    return nothing
+end
+# The vignetting a reader rebuilds: a radial profile's knots are not in its body (its chart's rule rebuilds them), so a
+# profile on other knots would read back, and render, as another field; it is refused.
+_check_rebuilt(::AbstractVignetting) = nothing
+_check_rebuilt(v::LogVignetting) = _check_rebuilt(log_spline(v))
+function _check_rebuilt(v::RadialVignetting)
+    n, p = n_control_points(v), only(spline_degree(v))
+    rule = radial_chart(v) isa ProjectiveChart ? projective_knots(n, p) : clamped_knots(n, p, 0.0, 1.0)
+    only(knot_vectors(v)) == rule || throw(ArgumentError(
+        "save: the radial vignetting's knots are not its chart's rule (the record holds no knots: a reader rebuilds " *
+        "$(radial_chart(v) isa ProjectiveChart ? "projective_knots" : "clamped_knots") of its $(n) control points of degree $(p)); " *
+        "refit it on its chart's knots"))
+    return nothing
+end
+
 _vignetting_entry(::VgioStyle, ::NoVignetting) = (;)
 _vignetting_entry(s::VgioStyle, v::AbstractVignetting) = (vignetting = JSON.lower(s, v),)
 _spectral_sensitivity_body(::BroadbandSensitivity) = (type = "broadband",)
@@ -133,16 +168,34 @@ end
 function JSON.lift(s::VgioStyle{<:Units}, ::Type{RadiometricCameraModel}, r::Record)
     g = VgtkIO.camera_from_json(BoundedCamera, VgtkIO.pixel_frame(s), r.camera; length_unit = s.length_unit)
     v = haskey(r, :vignetting) ? JSON.lift(s, AbstractVignetting, r.vignetting::Record) : NoVignetting()
-    return RadiometricCameraModel(g, _focus_from_body(s, r.focus::Record), VgtkIO.meters(r.aperture.radius, s.length_unit), v,
+    return RadiometricCameraModel(g, _focus_from_body(s, r.focus::Record, extent(g)), VgtkIO.meters(r.aperture.radius, s.length_unit), v,
                                   BroadbandSensitivity())   # the one spectral sensitivity the table admits
 end
 
-function _focus_from_body(s::VgioStyle, b::Record)
+# The focus surface of a body: rebuilt from its nodes and nodal values (the one path, `Focus(FocusSpline(nodes), t̂ᵢ)`). The
+# stated `system` is what an evaluation outside Julia reads instead, so it must be the nodes' system: row by row (each row
+# against its own size: the weights' rows are σ²-scaled, many orders below the affine rows), and in what it evaluates —
+# the surface of the stated system's coefficients against the rebuilt one on a 9 × 9 grid of the image `ext` and at the nodes.
+function _focus_from_body(s::VgioStyle, b::Record, ext)
     c = _from_file(s)
     spline = FocusSpline([SVector{2, Float64}(Float64(n[1]::Real) + c[1], Float64(n[2]::Real) + c[2]) for n in b.nodes::Vector{Any}])
+    f = Focus(spline, Float64[Float64(x::Real) for x in b.parameters])
     stated = VgtkIO.rows_matrix(b.system::Vector{Any})
-    isapprox(stated, spline.coeff; rtol = _SYSTEM_RTOL) || throw(ArgumentError(
-        "load: the focus surface's `system` is not the spline system of its nodes (relative difference " *
-        "$(maximum(abs, stated .- spline.coeff) / maximum(abs, spline.coeff)), more than $(_SYSTEM_RTOL))"))
-    return Focus(spline, Float64[Float64(x::Real) for x in b.parameters])
+    for r in axes(stated, 1)
+        δ = maximum(abs, view(stated, r, :) .- view(spline.coeff, r, :))
+        δ <= _SYSTEM_RTOL * maximum(abs, view(spline.coeff, r, :)) || throw(ArgumentError(
+            "load: row $r of the focus surface's `system` is not the spline system of its nodes: it differs by $(δ), more " *
+            "than $(_SYSTEM_RTOL) of the row's largest entry"))
+    end
+    N = n_nodes(f)
+    wa = stated * values(f)
+    g = Focus{Float64, N}(f.nodes, f.t̂_i, SVector{N}(wa[1:N]), SVector{3}(wa[(N + 1):(N + 3)]))   # the stated system's surface
+    W, H = ext
+    points = vcat(collect(f.nodes), [SVector(W * i / 8, H * j / 8) for i in 0:8 for j in 0:8])
+    scale = maximum(abs, values(f))
+    δ = maximum(p -> abs(inverse_focus_distance(g, p) - inverse_focus_distance(f, p)), points)
+    δ <= _SYSTEM_RTOL * scale || throw(ArgumentError(
+        "load: the focus surface's `system` evaluates the surface $(δ) 1/m away from the spline system of its nodes, more than " *
+        "$(_SYSTEM_RTOL) of its largest nodal value"))
+    return f
 end

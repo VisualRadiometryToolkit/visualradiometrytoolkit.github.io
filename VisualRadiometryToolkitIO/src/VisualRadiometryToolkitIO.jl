@@ -37,13 +37,14 @@ import VisualGeometryToolkitIO as VgtkIO
 using JSON: JSON
 using StaticArrays: SVector
 using FlexUnits: Units
-using VisualGeometryToolkitCore: PixelFrame, BaseQuantity, BoundedCamera, tag_of, has_units, m, mm
+using VisualGeometryToolkitCore: PixelFrame, BaseQuantity, BoundedCamera, SplineLens, extent, clamped_knots, tag_of, has_units, m, mm
 using VisualGeometryToolkitIO: VgioStyle, Record, KindSpec
 using VisualRadiometryToolkitCore: AbstractVignetting, TensorProductVignetting, RadialVignetting, LogVignetting, log_spline,
     VIGNETTING_TAGS, RADIAL_CHART_TAGS, ProjectiveChart, radial_chart, field_radius, knot_vectors, spline_degree, control_points, with_control_points,
+    n_control_points, projective_knots,
     EnvironmentLight, SphericalHarmonicMap, coefficients, max_degree, BinnedRadialProfile,
     RadiometricCameraModel, Focus, FocusSpline, NoVignetting, AbstractSpectralSensitivity, BroadbandSensitivity, geometric, focus,
-    aperture_radius
+    aperture_radius, n_nodes, inverse_focus_distance
 
 # -----------------------------------------------------------------------------
 # What every kind here shares
@@ -159,7 +160,12 @@ for (key, kind) in (Symbol("vgio/vignetting") => :VIGNETTING_KIND, Symbol("vgio/
 end
 # This package's own kinds (the owner `vrtk`): a listed file of each, for a calibration manifest (VisualGeometryToolkitIO's
 # `validate_record`, keyed by the schema's owner).
-VgtkIO.validate_record(::Val{:vrtk}, path::AbstractString, schema::AbstractString) = (VgtkIO.read_kind(path, RADIOMETRIC_CAMERA_KIND); nothing)
+function VgtkIO.validate_record(::Val{:vrtk}, path::AbstractString, schema::AbstractString)
+    kind = startswith(schema, "vrtk/radiometric_camera/") ? RADIOMETRIC_CAMERA_KIND :
+           throw(ArgumentError("$(path): $(repr(schema)) is not a kind of VisualRadiometryToolkitIO (vrtk/radiometric_camera)"))
+    VgtkIO.read_kind(path, kind)
+    return nothing
+end
 
 public VIGNETTING_KIND, ENVIRONMENT_LIGHT_KIND, RADIAL_PROFILE_KIND, RADIOMETRIC_CAMERA_KIND   # the kinds: each one's schema and table (a VisualGeometryToolkitIO KindSpec)
 public VIGNETTING_BODY, ENVIRONMENT_LIGHT_BODY, RADIAL_PROFILE_BODY, RADIOMETRIC_CAMERA_BODY   # the tables of the bodies, for a record of another package that embeds one

@@ -26,11 +26,18 @@ toolkit's one-implementation rule. It evaluates in double precision (Dr.Jit ``Fl
 the Julia code, and VisualRadiometryToolkitIO's test ``mitsuba sensor: per-pixel cross-check`` compares it ray by ray
 with VisualRadiometryToolkitCore on a grid of sensor positions and aperture samples. Every model parameter (the lens
 controls, the focus surface's nodal values, the vignetting's control points, the aperture radius) is a Dr.Jit array
-reachable through ``mi.traverse``, so a render is differentiable in them.
+reachable through ``mi.traverse`` (``params.update()`` changes the rays). The rays are differentiable in them; a render
+is, with the ``path`` and ``direct_projective`` integrators (automatic differentiation through the whole render). The
+radiative backpropagation integrators (``prb``, ``prb_basic``, ``prbvolpath``) generate their rays with gradients
+suspended: they differentiate the scene with the camera fixed, never the camera (``selftest.py`` checks both).
+
+The film's reconstruction filter must be the box filter (``{"type": "box"}``, no border): a pixel is its footprint's
+mean; another filter is refused. The sensor has no ray differentials and no ``sample_direction``/``eval``: integrators
+that connect paths to the sensor (the particle tracer, bidirectional methods) do not work with it.
 
 Supported geometric cameras: a spline lens (VisualGeometryToolkitCore's ``SplineLens``) and the plain perspective
-lens (a pinhole, lens record ``{"perspective": []}``); any other lens record is refused by name. Variants: the JIT
-variants (``llvm_ad_*``, ``cuda_ad_*``).
+lens (a pinhole, lens record ``{"perspective": []}``); any other lens record is refused by name, and so is any key the
+sensor does not read. Variants: the JIT variants (``llvm_ad_*``, ``cuda_ad_*``).
 
 Usage::
 
@@ -43,6 +50,7 @@ Usage::
 
 import json
 import math
+import re
 from decimal import Decimal
 
 import drjit as dr
@@ -71,19 +79,44 @@ def _metres(x, unit):
     return float(Decimal(x).scaleb(_LENGTH_EXPONENT[unit]))
 
 
+# The keys this reader knows, by place. A key it does not know is refused by name, whatever the file's minor version:
+# a later minor's key may be one the evaluation would have to honour, so it is never silently ignored.
+_ENVELOPE_KEYS = {"schema", "generator", "units", "conventions", "provenance"}
+_BODY_KEYS = {"camera", "aperture", "focus", "vignetting", "spectral_sensitivity"}
+_CAMERA_KEYS = {"image_size", "K", "lens", "pitch", "lens_coverage"}    # the pitch and the lens coverage are not read: a
+#                                                                         # back-projection reads neither
+_SPLINE_KEYS = {"area", "grid_size", "present", "controls", "forward"}   # `forward`, a fitted forward spline: not read
+_FOCUS_KEYS = {"type", "nodes", "parameters", "unit", "system"}
+_VIGNETTING_KEYS = {"tensor_product": {"type", "degree", "knots_x", "knots_y", "control_points"},
+                    "radial": {"type", "degree", "center", "radius", "chart", "control_points"},
+                    "log": {"type", "spline"}}
+
+
+def _known(obj, keys, where):
+    unknown = sorted(set(obj) - set(keys))
+    if unknown:
+        raise ValueError(f"vrtk_radiometric: {where} holds the key(s) {', '.join(unknown)}, which this sensor does not read")
+
+
 def read_record(path):
-    """The parsed `vrtk/radiometric_camera/v1.0` record at `path` (numbers as Decimals), its envelope checked."""
+    """The parsed `vrtk/radiometric_camera/v1.x` record at `path` (numbers as Decimals): its schema, envelope and keys
+    checked (an unknown key, of any minor version, is refused)."""
     with open(path, "r", encoding="utf-8") as f:
         r = json.load(f, parse_float=Decimal)
     schema = r.get("schema")
-    if not (isinstance(schema, str) and schema.startswith("vrtk/radiometric_camera/v1.")):
-        raise ValueError(f"vrtk_radiometric: {path} is not a {SCHEMA} file (its schema: {schema!r})")
+    if not (isinstance(schema, str) and re.fullmatch(r"vrtk/radiometric_camera/v1\.\d+", schema)):
+        raise ValueError(f"vrtk_radiometric: {path} is not a vrtk/radiometric_camera/v1 file (its schema: {schema!r})")
+    _known(r, _ENVELOPE_KEYS | _BODY_KEYS, "the record")
     units, conv = r["units"], r["conventions"]
     if units.get("pixel") != "colmap":
         raise ValueError(f"vrtk_radiometric: {path} states the pixel frame {units.get('pixel')!r}; the sensor reads "
                          "COLMAP pixels, as VisualRadiometryToolkitIO's save writes them")
-    if conv.get("grid_layout") != "row_major" or int(conv.get("index_base")) != 1:
-        raise ValueError(f"vrtk_radiometric: {path}: the lattices are read row-major with 1-based indices")
+    if conv.get("grid_layout") != "row_major" or int(conv.get("index_base")) != 1 or conv.get("matrix_layout") != "rows":
+        raise ValueError(f"vrtk_radiometric: {path}: the sensor reads lattices row-major with 1-based indices and matrices "
+                         f"by rows; the file states {conv.get('grid_layout')!r}, {conv.get('index_base')!r}, {conv.get('matrix_layout')!r}")
+    _known(r["camera"], _CAMERA_KEYS | {"type", "spline"}, "the camera body")
+    _known(r["aperture"], {"radius"}, "the aperture")
+    _known(r["focus"], _FOCUS_KEYS, "the focus surface")
     return r
 
 
@@ -129,8 +162,12 @@ class RadiometricCamera:
     # --- the geometric camera ------------------------------------------------------------------------------------
     def _read_spline_lens(self, s):
         self.lens_kind = "spline"
+        _known(s, _SPLINE_KEYS, "the spline lens")
+        _known(s["controls"], {"direction"}, "the spline lens's controls")
         self.area = tuple(_float(x) for x in s["area"])
         gw, gh = int(s["grid_size"]["width"]), int(s["grid_size"]["height"])
+        if len(self.area) != 4 or gw < 4 or gh < 4:
+            raise ValueError("vrtk_radiometric: a spline lens is a lattice of at least 4 × 4 controls over a rectangle [x, y, w, h]")
         self.grid = (gh, gw)
         held = [[False] * gw for _ in range(gh)]
         if "present" in s:
@@ -185,6 +222,11 @@ class RadiometricCamera:
             raise ValueError("vrtk_radiometric: the focus surface is a sensor_thin_plate_spline in 1/m")
         self.focus_nodes = [(_float(n[0]), _float(n[1])) for n in f["nodes"]]
         self.focus_system = [[_float(c) for c in row] for row in f["system"]]
+        N = len(self.focus_nodes)
+        if N < 3 or len(f["parameters"]) != N or len(self.focus_system) != N + 3 or any(len(r) != N for r in self.focus_system):
+            raise ValueError(f"vrtk_radiometric: the focus surface has {N} nodes (at least 3), as many parameters "
+                             f"({len(f['parameters'])} given) and an (N + 3) × N system "
+                             f"({len(self.focus_system)} rows of {sorted({len(r) for r in self.focus_system})} given)")
         self.focus_parameters = mi.Float64([_float(t) for t in f["parameters"]])
 
     def focus_coefficients(self):
@@ -242,16 +284,6 @@ class RadiometricCamera:
         if self.vignetting is not None:
             out["vignetting.control_points"] = self.vignetting.P
         return out
-
-    def set_parameter(self, key, value):
-        if key == "aperture_radius":
-            self.aperture_radius = value
-        elif key == "focus.parameters":
-            self.focus_parameters = value
-        elif key.startswith("lens.controls_"):
-            self.controls["xyz".index(key[-1])] = value
-        elif key == "vignetting.control_points":
-            self.vignetting.P = value
 
 
 def _continued_window(g, n):
@@ -330,6 +362,11 @@ class _TensorProductVignetting(_Gathered):
         rows = b["control_points"]                    # row i: x index i
         self.nx, self.ny = len(rows), len(rows[0])
         self.count = self.nx * self.ny
+        if (len(self.kx) != self.nx + self.p + 1 or len(self.ky) != self.ny + self.q + 1 or any(len(r) != self.ny for r in rows)
+                or self.p < 1 or self.q < 1):
+            raise ValueError(f"vrtk_radiometric: a tensor-product vignetting of {self.nx} × {self.ny} control points of degree "
+                             f"({self.p}, {self.q}) has {self.nx + self.p + 1} and {self.ny + self.q + 1} knots, got "
+                             f"{len(self.kx)} and {len(self.ky)}")
         self.P = mi.Float64([_float(rows[i][j]) for j in range(self.ny) for i in range(self.nx)])   # column-major, vec(P)
 
     def value(self, u):
@@ -385,16 +422,14 @@ class _LogVignetting:
     def P(self):
         return self.spline.P
 
-    @P.setter
-    def P(self, value):
-        self.spline.P = value
-
     def value(self, u):
         return dr.exp(self.spline.value(u))
 
 
 def _read_vignetting(b):
     t = b["type"]
+    if t in _VIGNETTING_KEYS:
+        _known(b, _VIGNETTING_KEYS[t], f"the {t} vignetting")
     if t == "tensor_product":
         return _TensorProductVignetting(b)
     if t == "radial":
@@ -420,12 +455,20 @@ class RadiometricSensor(mi.Sensor):
         self.filename = props.get("filename")
         if self.filename is None:
             raise ValueError("vrtk_radiometric: the property `filename` names the vrtk/radiometric_camera file")
+        resolver = mi.file_resolver() if hasattr(mi, "file_resolver") else mi.Thread.thread().file_resolver()
+        self.path = str(resolver.resolve(self.filename))    # a relative name: through the scene's search path
         self.scale = float(props.get("scene_units_per_metre", 1.0))
-        self.camera = RadiometricCamera.from_file(self.filename)
-        size = self.film().size()
+        self.camera = RadiometricCamera.from_file(self.path)
+        film = self.film()
+        size = film.size()
         if (int(size[0]), int(size[1])) != (self.camera.width, self.camera.height):
             raise ValueError(f"vrtk_radiometric: the film is {int(size[0])} x {int(size[1])}, the camera's image "
                              f"{self.camera.width} x {self.camera.height}")
+        # the pixel's estimate is the mean over its footprint (a box filter, no border): any other reconstruction filter
+        # mixes neighbouring pixels' flux into it
+        if not film.rfilter().is_box_filter() or film.sample_border():
+            raise ValueError("vrtk_radiometric: the film's reconstruction filter is the box filter ({\"type\": \"box\"}) "
+                             "and it samples no border (sample_border false): a pixel is the mean over its footprint")
         self.m_needs_sample_3 = True        # the aperture sample
 
     def sensor_position(self, position_sample):
@@ -450,16 +493,11 @@ class RadiometricSensor(mi.Sensor):
         return mi.ScalarBoundingBox3f()
 
     def traverse(self, callback):
+        # the camera's arrays themselves: `params[key] = value; params.update()` assigns into them in place, so the
+        # next ray reads the new value (the selftest's "traverse" check)
         super().traverse(callback)
         for key, value in self.camera.parameters().items():
             callback.put(key, value, mi.ParamFlags.Differentiable)
-
-    def parameters_changed(self, keys):
-        params = self.camera.parameters()
-        for key in keys:
-            if key in params:
-                self.camera.set_parameter(key, params[key])
-        super().parameters_changed(keys)
 
     def to_string(self):
         return f"RadiometricSensor[filename={self.filename!r}, image={self.camera.width} x {self.camera.height}]"
