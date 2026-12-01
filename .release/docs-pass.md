@@ -1,7 +1,7 @@
-docs-pass: e6e85f7
+docs-pass: b0deccd
 landing: this repository's `site/` (its "Get started" lead names the packages' version)
 
-# VisualRadiometryToolkitCore 0.2.0, VisualRadiometryToolkitIO 0.1.2 on the Core 0.14 stack — at e6e85f7
+# VisualRadiometryToolkitCore 0.2.0, VisualRadiometryToolkitIO 0.1.2 on the Core 0.14 stack — at b0deccd (the [sources] removed and the floors raised since e6e85f7: Project.toml only)
 
 The port's docstrings and pages follow the code (the vignetting fit's camera as the problem's context `p`); gated green:
 both suites with their `docs`, `readme`, `naming` and `agent docs` items (b10 job 14121) and the Core docs build (13929).
