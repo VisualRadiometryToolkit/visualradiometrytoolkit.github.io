@@ -16,7 +16,7 @@ Non-breaking; no number changes.
   `NoSpectralSensitivity()`, and a type written with four parameters (`RadiometricCameraModel{L, F, T, V}`) still
   names it.
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 One release of three lines: the physical forms (a board posed in the world, a camera's lengths, the light about its
 board, a light's terms by `(l, m)`), the anchored albedo with Smith Λ without cancellation, and the stack's

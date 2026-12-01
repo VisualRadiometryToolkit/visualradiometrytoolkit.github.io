@@ -104,7 +104,7 @@ flowchart TD
       <img src="icons/vrio.svg" alt="" width="56" height="56">
       <h3>VisualRadiometryToolkitIO.jl</h3>
       <p>File formats for the toolkit: vignetting fields, environment lights and radial profiles as self-describing JSON files, in the envelope of VisualGeometryToolkitIO, which declares their units and conventions.</p>
-      <p class="install"><code>pkg&gt; add VisualRadiometryToolkitIO</code> · registration in General pending (from 28 November)</p>
+      <p class="install"><code>pkg&gt; add VisualRadiometryToolkitIO</code> · General</p>
       <p class="links"><a href="https://visualradiometrytoolkit.github.io/VisualRadiometryToolkitIO/">docs</a><a href="https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/tree/main/VisualRadiometryToolkitIO">code</a></p>
     </article>
   </div>
@@ -132,7 +132,7 @@ flowchart TD
       <img src="icons/radiometric.svg" alt="" width="56" height="56">
       <h3>RadiometricCamera.jl</h3>
       <p>The package of <a href="#publications">Real Cameras are Radiometric</a>: lifts any central camera model of the Visual Geometry Toolkit to a radiometric one, with a finite aperture, a free-form focus surface and a generic vignetting function, and calibrates it by inverse rendering on the RAW photosites of ordinary calibration images. Its camera model is this toolkit's: it builds on VisualRadiometryToolkitCore and VisualRadiometryToolkitIO.</p>
-      <p class="install"><code>pkg&gt; add https://github.com/RealCamerasAreRadiometric/realcamerasareradiometric.github.io:RadiometricCamera</code> · installs once the toolkit's packages are in General (pending)</p>
+      <p class="install"><code>pkg&gt; add RadiometricCamera</code> · <a href="https://github.com/prittjam/CauRegistry.jl">CauRegistry</a>, added after General (<a href="#get-started">Get started</a>); it will move to General</p>
       <p class="links"><a href="https://realcamerasareradiometric.github.io">project</a><a href="https://realcamerasareradiometric.github.io/docs/">docs</a><a href="https://github.com/RealCamerasAreRadiometric/realcamerasareradiometric.github.io">code</a></p>
     </article>
   </div>
@@ -140,15 +140,17 @@ flowchart TD
 
 <section id="get-started">
   <h2>Get started</h2>
-  <p class="lead">The packages are at 0.1.2; their registration in the General registry is pending. They require Julia 1.13.</p>
+  <p class="lead">VisualRadiometryToolkitCore 0.2.1 and VisualRadiometryToolkitIO 0.1.2 are in the General registry. They require Julia 1.13.</p>
   <div class="usecases">
     <div class="usecase">
       <h3>Radiometric calibration today</h3>
-      <pre><code>pkg&gt; add https://github.com/RealCamerasAreRadiometric/realcamerasareradiometric.github.io:RadiometricCamera</code></pre>
+      <pre><code>pkg&gt; registry add General
+pkg&gt; registry add https://github.com/prittjam/CauRegistry.jl
+pkg&gt; add RadiometricCamera</code></pre>
     </div>
     <div class="usecase">
-      <h3>The toolkit's core, from this repository</h3>
-      <pre><code>pkg&gt; add https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io:VisualRadiometryToolkitCore</code></pre>
+      <h3>The toolkit's core</h3>
+      <pre><code>pkg&gt; add VisualRadiometryToolkitCore</code></pre>
     </div>
     <div class="usecase">
       <h3>Cameras, lenses, RAW images and sensor noise</h3>
