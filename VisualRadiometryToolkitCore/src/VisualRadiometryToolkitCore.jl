@@ -13,8 +13,11 @@ follows its conventions; nothing there depends on this.
   a field fitted to a function of the sensor position, [`VignettingLeastSquares`](@ref).
 - A camera's focus surface: [`Focus`](@ref), the inverse focus distance along each
   chief ray as a thin plate spline.
+- A camera's spectral sensitivity: [`AbstractSpectralSensitivity`](@ref), an extension
+  point for a camera's per-channel spectral sensitivity; [`NoSpectralSensitivity`](@ref)
+  (the default, and currently the only implementation) models the camera per colour channel.
 - The radiometric camera, one object: [`RadiometricCameraModel`](@ref), a geometric
-  camera with its focus surface, aperture radius and vignetting, and its
+  camera with its focus surface, aperture radius, vignetting and spectral sensitivity, and its
   back-projection from the aperture disc (`backproject(camera, 𝐩, 𝐚)`, the paper's `π̂⁻¹`; `world_ray`).
 - The sensor's pixels and the quadrature rules of the image-formation integrals:
   [`SensorQuadrature`](@ref) on a pixel, [`ApertureQuadrature`](@ref) on the aperture.
@@ -62,9 +65,10 @@ public AbstractRadialChart, LinearChart, ProjectiveChart, EquisolidChart, RADIAL
 export EnvironmentLight, SphericalHarmonicMap   # the scene's light: radiance from every direction on a sphere about a centre, in real SH (scene/lights.jl)
 public radiance, exit_direction, radiance_map, coefficients, with_coefficients, max_degree, sh_basis, sh_count, sh_index   # its evaluation, accessors and the SH basis
 
-export RadiometricCameraModel   # the radiometric camera: a geometric camera with its focus surface, aperture radius and vignetting (camera/radiometric_camera.jl)
+export AbstractSpectralSensitivity, NoSpectralSensitivity   # a camera's per-channel spectral sensitivity: an extension point, absent by default (camera/spectral_sensitivity.jl)
+export RadiometricCameraModel   # the radiometric camera: a geometric camera with its focus surface, aperture radius, vignetting and spectral sensitivity (camera/radiometric_camera.jl)
 export with_vignetting   # a radiometric camera's vignetting replaced: the start of a calibration
-public geometric, focus, aperture_radius, with_geometric, with_focus, with_aperture_radius   # its parts and their replacers
+public geometric, focus, aperture_radius, with_geometric, with_focus, with_aperture_radius, with_spectral_sensitivity   # its parts and their replacers
 public chief_ray, chief_direction, center_of_projection, focus_point, aperture_direction, world_ray   # its camera-frame maps: the chief ray, the focus point, the back-projection from the aperture on the camera's parts (a camera's is `backproject(camera, 𝐩, 𝐚)`), a ray in the world
 public Focus, FocusSpline, n_nodes, inverse_focus_distance, focus_distance   # the focus surface: the inverse focus distance as a thin plate spline, and its host-side solver (camera/focus.jl)
 public sensor_position, pixel_position, pixel_footprint, luma, luma_image   # the sensor domain: Julia's pixel indices and sensor positions, a pixel's footprint, luma (sensor/notation.jl)
@@ -90,6 +94,7 @@ include("sensor/quadrature.jl")        # the quadrature rules of the image-forma
 # The camera's parts ---------------------------------------------------------
 include("camera/vignetting.jl")        # the vignetting fields and their protocol; NoVignetting, the absent one
 include("camera/focus.jl")             # the focus surface and its host-side solver
+include("camera/spectral_sensitivity.jl") # the spectral sensitivity: an extension point; NoSpectralSensitivity, the absent one
 include("camera/radiometric_camera.jl") # the radiometric camera and its back-projection from the aperture
 
 # The scene's light -----------------------------------------------------------

@@ -25,28 +25,33 @@
 # ---------------------------------------------------------------------------
 
 """
-    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting)
+    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting[, spectral_sensitivity = NoSpectralSensitivity()])
 
 The radiometric camera as ONE object: the geometric camera π⁻¹ (`geometric`: any VisualGeometryToolkitCore camera on the sensor's
-pixels; Θ_d), the focus surface (`focus`, a [`Focus`](@ref), Θ_f), the aperture radius r (`aperture_radius`, metres) and the
-vignetting V (`vignetting`, an [`AbstractVignetting`](@ref), Θ_v; [`NoVignetting`](@ref) when the camera has none). Every function
-of the camera takes it whole: a photograph is the camera at a pose (camera → world, VisualGeometryToolkitCore's `EuclideanMap`),
+pixels; Θ_d), the focus surface (`focus`, a [`Focus`](@ref), Θ_f), the aperture radius r (`aperture_radius`, metres), the
+vignetting V (`vignetting`, an [`AbstractVignetting`](@ref), Θ_v; [`NoVignetting`](@ref) when the camera has none) and the
+spectral sensitivity (`spectral_sensitivity`, an [`AbstractSpectralSensitivity`](@ref); by default
+[`NoSpectralSensitivity`](@ref), the camera modelled per colour channel). Every function of the camera takes it whole: a
+photograph is the camera at a pose (camera → world, VisualGeometryToolkitCore's `EuclideanMap`),
 [`world_ray`](@ref)`(camera, pose, 𝐩, 𝐚)`.
 
 The image distance is not a parameter: the defocus is the focus surface t̂(𝐩) along each chief ray, and the cos⁴/s′² obliquity is in V.
 """
-struct RadiometricCameraModel{L, F <: Focus, T <: Real, V <: AbstractVignetting}
+struct RadiometricCameraModel{L, F <: Focus, T <: Real, V <: AbstractVignetting, S <: AbstractSpectralSensitivity}
     geometric::L
     focus::F
     aperture_radius::T
     vignetting::V
+    spectral_sensitivity::S
 end
+RadiometricCameraModel(geometric, focus::Focus, aperture_radius::Real, vignetting::AbstractVignetting) =
+    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting, NoSpectralSensitivity())
 """
-    RadiometricCameraModel(geometric; focus, aperture_radius, vignetting = NoVignetting())
+    RadiometricCameraModel(geometric; focus, aperture_radius, vignetting = NoVignetting(), spectral_sensitivity = NoSpectralSensitivity())
 
 The radiometric camera composed from its geometric camera `geometric` (a VisualGeometryToolkitCore camera bounded by its image: a
 `BoundedCamera` of a `CameraModel` over any lens, a spline camera included; the camera's field `geometric`) by adding the three
-parts a geometric camera lacks:
+parts a geometric camera lacks, and its spectral sensitivity:
 
 - `focus`: the focus surface, a [`Focus`](@ref), or a distance — a length (`1.5m`) or plain metres — the surface focused at that
   distance everywhere (`Focus(geometric, distance)`, a 3 × 3 thin plate spline on the camera's image);
@@ -55,18 +60,21 @@ parts a geometric camera lacks:
   `metric_focal_length`: a camera bounded by its sensor, `BoundedCamera(8mm, sensor; lens)`);
 - `vignetting`: an [`AbstractVignetting`](@ref) on the camera's image; by default the absent one, [`NoVignetting`](@ref): V ≡ 1 with
   no parameters, which a kernel does not multiply by. A field to estimate is stated: a [`TensorProductVignetting`](@ref) or a
-  [`RadialVignetting`](@ref).
+  [`RadialVignetting`](@ref);
+- `spectral_sensitivity`: an [`AbstractSpectralSensitivity`](@ref); by default [`NoSpectralSensitivity`](@ref), the camera
+  modelled per colour channel (currently the only implementation).
 
 Lengths are taken in metres at construction (the camera stores plain metres, as its kernels read them). The image size is the
 geometric camera's (`extent`): it is stated once. The camera's parts are replaced one at a time by [`with_geometric`](@ref),
-[`with_focus`](@ref), [`with_aperture_radius`](@ref) and [`with_vignetting`](@ref).
+[`with_focus`](@ref), [`with_aperture_radius`](@ref), [`with_vignetting`](@ref) and [`with_spectral_sensitivity`](@ref).
 """
 function RadiometricCameraModel(geometric::BoundedCamera; focus, aperture_radius = nothing, f_number = nothing,
-                                vignetting::AbstractVignetting = NoVignetting())
+                                vignetting::AbstractVignetting = NoVignetting(),
+                                spectral_sensitivity::AbstractSpectralSensitivity = NoSpectralSensitivity())
     (aperture_radius === nothing) == (f_number === nothing) &&
         throw(ArgumentError("RadiometricCameraModel: state the aperture once, its `aperture_radius` (a length) or its `f_number`"))
     r = aperture_radius === nothing ? _stop_radius(geometric, f_number) : strip_or_bare(VgtkCore.m, aperture_radius)
-    return RadiometricCameraModel(geometric, _focus_surface(geometric, focus), r, vignetting)
+    return RadiometricCameraModel(geometric, _focus_surface(geometric, focus), r, vignetting, spectral_sensitivity)
 end
 # the aperture radius of the stop N: f / 2N, f the camera's metric focal length, in metres
 function _stop_radius(geometric::BoundedCamera, N::Real)
@@ -112,6 +120,12 @@ with_aperture_radius(c::RadiometricCameraModel, r) = @set c.aperture_radius = st
 The camera with its vignetting replaced.
 """
 with_vignetting(c::RadiometricCameraModel, v::AbstractVignetting) = @set c.vignetting = v
+"""
+    with_spectral_sensitivity(camera::RadiometricCameraModel, spectral_sensitivity::AbstractSpectralSensitivity) -> RadiometricCameraModel
+
+The camera with its spectral sensitivity replaced.
+"""
+with_spectral_sensitivity(c::RadiometricCameraModel, s::AbstractSpectralSensitivity) = @set c.spectral_sensitivity = s
 """
     focus(camera::RadiometricCameraModel) -> Focus
 

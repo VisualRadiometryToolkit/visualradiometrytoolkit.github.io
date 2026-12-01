@@ -25,10 +25,10 @@ RAW reading and the sensor's noise model are VisualGeometryToolkitCore's:
 feature detectors, which are geometry, read RAW photosites and weigh them by
 their noise.
 
-## A camera is one object, made of four parts
+## A camera is one object, made of five parts
 
-A [`RadiometricCameraModel`](@ref) holds the geometric camera and the three
-things that change how much light a pixel collects:
+A [`RadiometricCameraModel`](@ref) holds the geometric camera, the three
+things that change how much light a pixel collects, and an extension point:
 
 | part | what it is | how it is stated |
 |---|---|---|
@@ -36,9 +36,10 @@ things that change how much light a pixel collects:
 | `focus` | the focus surface, a [`VisualRadiometryToolkitCore.Focus`](@ref): the inverse focus distance along each chief ray, a thin plate spline over the sensor | a `Focus`, or a distance in metres (the surface focused at that distance everywhere) |
 | `aperture_radius` | the radius of the aperture disc, in metres; its quadrature is a [`VisualRadiometryToolkitCore.ApertureQuadrature`](@ref) | a number; it has no default, because it is a physical statement about the camera |
 | `vignetting` | the attenuation across the sensor, an [`AbstractVignetting`](@ref) | a field, or nothing: the default is [`NoVignetting`](@ref) |
+| `spectral_sensitivity` | an extension point for the camera's per-channel spectral sensitivity, an [`AbstractSpectralSensitivity`](@ref) | nothing: the default, and currently the only implementation, is [`NoSpectralSensitivity`](@ref), the camera modelled per colour channel |
 
 Each part is replaced by value (`with_geometric`, `with_focus`,
-`with_aperture_radius`, `with_vignetting`); the image size is the geometric
+`with_aperture_radius`, `with_vignetting`, `with_spectral_sensitivity`); the image size is the geometric
 camera's and is stated once.
 
 ## The absent vignetting

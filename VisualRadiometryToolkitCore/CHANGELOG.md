@@ -1,5 +1,21 @@
 # VisualRadiometryToolkitCore changelog
 
+## 0.2.1
+
+Non-breaking; no number changes.
+
+### Added
+
+- `AbstractSpectralSensitivity` (exported): an extension point for a camera's per-channel spectral sensitivity, and
+  `NoSpectralSensitivity` (exported), the default and currently the only implementation: the camera is modelled per
+  colour channel, as before (a singleton with no parameters).
+- `RadiometricCameraModel` has a fifth part, `spectral_sensitivity` (its last field and type parameter,
+  `RadiometricCameraModel{L, F, T, V, S}`); the composing constructor takes `spectral_sensitivity =
+  NoSpectralSensitivity()`, and `with_spectral_sensitivity(camera, s)` (`public`) replaces it. The positional camera
+  of four parts, `RadiometricCameraModel(geometric, focus, aperture_radius, vignetting)`, is the camera with
+  `NoSpectralSensitivity()`, and a type written with four parameters (`RadiometricCameraModel{L, F, T, V}`) still
+  names it.
+
 ## 0.2.0 (unreleased)
 
 One release of three lines: the physical forms (a board posed in the world, a camera's lengths, the light about its
