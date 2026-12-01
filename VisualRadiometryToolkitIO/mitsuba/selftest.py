@@ -192,9 +192,9 @@ for crop in (None, (10, 7, 20, 16)):
     u, v = pixel(ray.d)                                   # the aperture's centre (sample (0.5, 0.5)): the pinhole's rays
     ux, vx = pixel(ray.d_x)
     uy, vy = pixel(ray.d_y)
-    step = max(np.abs(ux - u - 1).max(), np.abs(vx - v).max(), np.abs(uy - u).max(), np.abs(vy - v - 1).max())
+    deviation = max(np.abs(ux - u - 1).max(), np.abs(vx - v).max(), np.abs(uy - u).max(), np.abs(vy - v - 1).max())
     where = "no crop" if crop is None else f"a {crop[2]} × {crop[3]} crop of the {int(s.film().size()[0])} × {int(s.film().size()[1])} film"
-    check(f"ray differentials step one pixel ({where})", bool(ray.has_differentials) and step < 1e-3, f"largest deviation {step:.1e} px")
+    check(f"ray differentials step one pixel ({where})", bool(ray.has_differentials) and deviation < 1e-3, f"largest deviation {deviation:.1e} px")
 
 # --- gradients through the evaluation (sample positions and aperture points fixed) ------------------------------------
 for name in ("spline_log_projective", "pinhole_tensor_product"):
