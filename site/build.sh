@@ -20,6 +20,15 @@ PORTAL_OUT="$out" "$julia" --color=yes --startup-file=no --project="$root/site/p
 cp -r "$root/site/index.html" "$root/site/style.css" "$root/site/main.js" "$root/site/shared" "$root/site/icons" "$out/"
 touch "$out/.nojekyll"   # GitHub Pages serves the files as they are (no Jekyll pass)
 
+# The JSON Schemas at their `$id`s (<out>/schemas/<kind>/v<major>.<minor>.json): every schema a released version's docs
+# publish (<Package>/vX.Y.Z/schemas/), so an unreleased schema is never served at its `$id`. A schema file never changes
+# (a changed schema is a new version, a new file), so the union over the releases is the set of published schemas.
+for d in "$out"/VisualRadiometryToolkit*/v[0-9]*.[0-9]*.[0-9]*/schemas; do
+    [ -d "$d" ] || continue
+    mkdir -p "$out/schemas"
+    cp -r "$d"/. "$out/schemas/"
+done
+
 # The landing page is there with what it loads, and every package docs it links to exists (when the portal has any).
 for f in index.html style.css main.js shared/base.css shared/site.js icons/vrt_logo.svg icons/vgt_logo.svg icons/radiometric.svg icons/social-card.png; do
     [ -s "$out/$f" ] || { echo "site/build.sh: $f missing in $out" >&2; exit 1; }
