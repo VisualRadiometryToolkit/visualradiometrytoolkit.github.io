@@ -3,21 +3,26 @@ gradients and an integrator's render" on the cameras it writes into DIR:
 
     python selftest.py DIR [VARIANT]
 
-- refusals: a film whose reconstruction filter is not the box filter, a film that samples a border, and hand-edited
-  records (an unknown key at the top and inside the focus surface, a later major version, a later minor version with
-  a key the sensor does not read, another matrix layout or pixel frame, a tensor-product field whose knot count does not
-  fit its control points, a focus system of the wrong shape, too few nodal values, a lens record the sensor does not
+- refusals, each matched by its message: a film whose reconstruction filter is not the box filter, a film that samples a
+  border, and hand-edited records (an unknown key at the top and inside the focus surface, a later major version, a later
+  minor version with a key the sensor does not read, another matrix layout or pixel frame, a tensor-product field whose
+  knot count does not fit its control points, a focus system of the wrong shape, too few nodal values, a focus system
+  whose largest entry of a weight's row or of an affine row is off by 1e-6 of itself, a lens record the sensor does not
   evaluate); a later minor version without new keys is read;
 - a relative file name, resolved through Mitsuba's file resolver;
 - `mi.traverse(scene)` + `params.update()`: a changed focus surface changes the rays, to those of the record that holds
   the changed values;
+- ray differentials: the rays one pixel to the right and one pixel down, with a film crop and without;
 - gradients through `sample_ray` (the camera's evaluation) in every parameter group against central finite
   differences of the double-precision evaluation;
 - an integrator's render honours the aperture sample: a wide aperture blurs an out-of-focus checkerboard, a 1 μm one
   does not;
-- gradients through a render: with the `path` integrator, of the spline lens's controls and the vignetting's control
-  points (against finite differences of the render at the same seed); with `prb` and `prbvolpath`, of a scene
-  parameter (the plane's reflectance) with the exported camera fixed.
+- gradients through a render, against central finite differences at the gradient phase's samples: with the `path` and
+  `direct_projective` integrators, in every parameter group (the aperture radius and the focus surface's nodal values on a
+  50 mm aperture; the spline lens's three control components and the vignetting's control points); the radiative
+  backpropagation integrators' behaviour with a camera parameter's gradient enabled, pinned (`prb` and `prb_basic`
+  raise; `prbvolpath` gives 0 for the lens, the aperture and the focus surface and twice the vignetting's); with `prb`
+  and `prbvolpath`, a scene parameter (the plane's reflectance) with the exported camera fixed.
 
 Prints each check and "selftest: every check holds"; exits 1 on any failure.
 """
@@ -46,6 +51,13 @@ def check(name, ok, detail=""):
         FAILED.append(name)
 
 
+def _chain(ex):
+    """An exception and the ones it was raised from."""
+    while ex is not None:
+        yield ex
+        ex = ex.__cause__ or ex.__context__
+
+
 def cam_file(name):
     return os.path.join(DIR, name + ".json")
 
@@ -59,25 +71,34 @@ def sensor(path, **film_kw):
     return mi.load_dict({"type": vrtk_sensor.PLUGIN_NAME, "filename": path, "film": film(c.width, c.height, **film_kw)})
 
 
-def refused(what, make):
+def refused(what, expected, make):
+    """`make()` raises the sensor's own refusal: an error whose message holds "vrtk_radiometric:" and `expected` (Mitsuba
+    wraps a plugin's error in its own, so the message is searched, not matched whole)."""
     try:
         make()
-    except Exception as ex:      # noqa: BLE001  (Mitsuba wraps a plugin's error in its own)
-        check("refuses " + what, True, str(ex).splitlines()[-1][:110])
+    except Exception as ex:      # noqa: BLE001
+        msg = str(ex)
+        line = next((ln for ln in msg.splitlines() if "vrtk_radiometric:" in ln), msg.splitlines()[-1])
+        check("refuses " + what, "vrtk_radiometric:" in msg and expected in msg, line.strip()[:110])
         return
     check("refuses " + what, False, "accepted")
 
 
+def from_file(path):
+    return lambda: vrtk_sensor.RadiometricCamera.from_file(path)
+
+
 # --- refusals ----------------------------------------------------------------------------------------------------
 base = cam_file("spline_log_projective")
-refused("a gaussian reconstruction filter", lambda: sensor(base, rfilter={"type": "gaussian"}))
-refused("a film that samples a border", lambda: sensor(base, sample_border=True))
+BOX = "the film's reconstruction filter is the box filter"
+refused("a gaussian reconstruction filter", BOX, lambda: sensor(base, rfilter={"type": "gaussian"}))
+refused("a film that samples a border", BOX, lambda: sensor(base, sample_border=True))
 with open(base) as f:
     record = json.load(f)
 
 
-def edited(name, edit):
-    r = copy.deepcopy(record)
+def edited(name, edit, source=None):
+    r = copy.deepcopy(record if source is None else source)
     edit(r)
     path = os.path.join(DIR, "edited_" + name + ".json")
     with open(path, "w") as f:
@@ -85,24 +106,32 @@ def edited(name, edit):
     return path
 
 
-refused("an unknown top-level key", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("top", lambda r: r.update(extra=1))))
-refused("an unknown focus key", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("focuskey", lambda r: r["focus"].update(weights=[]))))
-refused("a later major version", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("major", lambda r: r.update(schema="vrtk/radiometric_camera/v2.0"))))
-refused("a later minor version with a new key", lambda: vrtk_sensor.RadiometricCamera.from_file(
-    edited("minorkey", lambda r: (r.update(schema="vrtk/radiometric_camera/v1.1"), r["aperture"].update(shape="hexagon")))))
-refused("another matrix layout", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("layout", lambda r: r["conventions"].update(matrix_layout="columns"))))
-refused("another pixel frame", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("frame", lambda r: r["units"].update(pixel="opencv"))))
-refused("a focus system of the wrong shape", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("system", lambda r: r["focus"]["system"].pop())))
-refused("too few nodal values", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("params", lambda r: r["focus"]["parameters"].pop())))
-refused("a lens it does not evaluate", lambda: vrtk_sensor.RadiometricCamera.from_file(edited("lens", lambda r: r["camera"].update(lens={"equidistant": []}))))
+def bump_largest(row):
+    k = max(range(len(row)), key=lambda j: abs(row[j]))
+    row[k] *= 1 + 1e-6
+
+
+refused("an unknown top-level key", "the record holds the key(s) extra", from_file(edited("top", lambda r: r.update(extra=1))))
+refused("an unknown focus key", "the focus surface holds the key(s) weights", from_file(edited("focuskey", lambda r: r["focus"].update(weights=[]))))
+refused("a later major version", "is not a vrtk/radiometric_camera/v1 file",
+        from_file(edited("major", lambda r: r.update(schema="vrtk/radiometric_camera/v2.0"))))
+refused("a later minor version with a new key", "the aperture holds the key(s) shape",
+        from_file(edited("minorkey", lambda r: (r.update(schema="vrtk/radiometric_camera/v1.1"), r["aperture"].update(shape="hexagon")))))
+refused("another matrix layout", "matrices by rows; the file states",
+        from_file(edited("layout", lambda r: r["conventions"].update(matrix_layout="columns"))))
+refused("another pixel frame", "states the pixel frame 'opencv'", from_file(edited("frame", lambda r: r["units"].update(pixel="opencv"))))
+refused("a focus system of the wrong shape", "an (N + 3) × N system", from_file(edited("system", lambda r: r["focus"]["system"].pop())))
+refused("too few nodal values", "as many parameters (8 given)", from_file(edited("params", lambda r: r["focus"]["parameters"].pop())))
+refused("a focus system that is not its nodes' (a weight's row edited)", "the focus surface's `system` is not the spline system of its nodes",
+        from_file(edited("systemw", lambda r: bump_largest(r["focus"]["system"][1]))))
+refused("a focus system that is not its nodes' (an affine row edited)", "the focus surface's `system` is not the spline system of its nodes",
+        from_file(edited("systema", lambda r: bump_largest(r["focus"]["system"][-2]))))
+refused("a lens it does not evaluate", 'the lens record {"equidistant": []} is not one the sensor evaluates',
+        from_file(edited("lens", lambda r: r["camera"].update(lens={"equidistant": []}))))
 with open(cam_file("pinhole_tensor_product")) as f:
     tp_record = json.load(f)
-tp_bad = copy.deepcopy(tp_record)
-tp_bad["vignetting"]["knots_x"].pop()
-with open(os.path.join(DIR, "edited_knots.json"), "w") as f:
-    json.dump(tp_bad, f)
-refused("a tensor-product field whose knots do not fit its control points",
-        lambda: vrtk_sensor.RadiometricCamera.from_file(os.path.join(DIR, "edited_knots.json")))
+refused("a tensor-product field whose knots do not fit its control points", "a tensor-product vignetting of 5 × 4 control points",
+        from_file(edited("knots", lambda r: r["vignetting"]["knots_x"].pop(), source=tp_record)))
 try:
     vrtk_sensor.RadiometricCamera.from_file(edited("minor", lambda r: r.update(schema="vrtk/radiometric_camera/v1.3")))
     check("reads a later minor version without new keys", True)
@@ -141,6 +170,32 @@ ref, _ = rays(sensor(edited("scaledfocus", lambda r: r["focus"].update(parameter
 check("params.update() changes the rays", float(np.abs(d1 - d0).max()) > 1e-6, f"max change {float(np.abs(d1 - d0).max()):.2e}")
 check("params.update() gives the changed record's rays", float(np.abs(d1 - ref).max()) == 0.0, f"max diff {float(np.abs(d1 - ref).max()):.2e}")
 
+# --- ray differentials: the rays one pixel to the right and one pixel down, with a film crop or without ---------------------
+pin = cam_file("pinhole_none")
+with open(pin) as f:
+    K = json.load(f)["camera"]["K"]
+fx, fy, cx, cy = (float(K[k]) for k in ("fx", "fy", "cx", "cy"))      # a pinhole without skew
+
+
+def pixel(d):
+    """The pixel a camera-frame direction images through the pinhole (to_world is the identity)."""
+    d = np.array(d, dtype=np.float64)
+    return fx * d[0] / d[2] + cx, fy * d[1] / d[2] + cy
+
+
+n = 30
+for crop in (None, (10, 7, 20, 16)):
+    kw = {} if crop is None else dict(crop_offset_x=crop[0], crop_offset_y=crop[1], crop_width=crop[2], crop_height=crop[3])
+    s = sensor(pin, **kw)
+    ps = mi.Point2f(np.linspace(0.05, 0.95, n), np.linspace(0.9, 0.1, n))
+    ray, _ = s.sample_ray_differential(dr.zeros(mi.Float, n), dr.full(mi.Float, 0.5, n), ps, dr.full(mi.Point2f, 0.5, n))
+    u, v = pixel(ray.d)                                   # the aperture's centre (sample (0.5, 0.5)): the pinhole's rays
+    ux, vx = pixel(ray.d_x)
+    uy, vy = pixel(ray.d_y)
+    step = max(np.abs(ux - u - 1).max(), np.abs(vx - v).max(), np.abs(uy - u).max(), np.abs(vy - v - 1).max())
+    where = "no crop" if crop is None else f"a {crop[2]} × {crop[3]} crop of the {int(s.film().size()[0])} × {int(s.film().size()[1])} film"
+    check(f"ray differentials step one pixel ({where})", bool(ray.has_differentials) and step < 1e-3, f"largest deviation {step:.1e} px")
+
 # --- gradients through the evaluation (sample positions and aperture points fixed) ------------------------------------
 for name in ("spline_log_projective", "pinhole_tensor_product"):
     cam = vrtk_sensor.RadiometricCamera.from_file(cam_file(name))
@@ -168,13 +223,13 @@ for name in ("spline_log_projective", "pinhole_tensor_product"):
               f"AD {g[i]:.6e}, FD {fd:.6e}")
 
 # --- an integrator's render honours the aperture sample (defocus) -------------------------------------------------------
-def plane_scene(camera_path, integrator, reflectance, distance=0.7):
+def plane_scene(camera_path, integrator, reflectance, distance=0.7, size=2):
     cc = vrtk_sensor.RadiometricCamera.from_file(camera_path)
     return mi.load_dict({
         "type": "scene", "integrator": {"type": integrator, "max_depth": 2},
         "sensor": {"type": vrtk_sensor.PLUGIN_NAME, "filename": camera_path, "film": film(cc.width, cc.height)},
         "plane": {"type": "rectangle",
-                  "to_world": mi.ScalarTransform4f().translate([0, 0, distance]).rotate([1, 0, 0], 180).scale([2, 2, 1]),
+                  "to_world": mi.ScalarTransform4f().translate([0, 0, distance]).rotate([1, 0, 0], 180).scale([size, size, 1]),
                   "bsdf": {"type": "diffuse", "reflectance": reflectance}},
         "light": {"type": "constant"}})
 
@@ -189,36 +244,107 @@ check("a wide aperture blurs an out-of-focus plane (the aperture sample is drawn
       f"mid-grey pixels: wide {mid['defocus_wide']:.2f}, 1 μm {mid['defocus_pinhole']:.2f}")
 
 # --- gradients through a render ----------------------------------------------------------------------------------------
-ramp = np.fromfunction(lambda i, j, c: 0.2 + 0.6 * (0.5 + 0.5 * np.sin(j / 7.0) * np.cos(i / 9.0)), (64, 64, 3)).astype(np.float32)
-smooth = {"type": "bitmap", "bitmap": mi.Bitmap(ramp), "raw": True}
+# A plane filling the view (no visibility edge) with a smooth texture of a few pixels' period, and a linear objective (the
+# render weighted by a fixed random image): its gradient does not depend on the primal render, so the gradient phase's own
+# samples (seed_grad) are the finite differences' too, and the two agree to the finite differences' precision.
+tex = np.fromfunction(lambda i, j, c: 0.2 + 0.6 * (0.5 + 0.5 * np.sin(j / 1.1) * np.cos(i / 1.3)), (64, 64, 3)).astype(np.float32)
+# (`accel` off: CUDA's texture units interpolate with fixed-point weights, steps a finite difference would read)
+textured = {"type": "bitmap", "bitmap": mi.Bitmap(tex), "raw": True, "accel": False, "to_uv": mi.ScalarTransform4f().scale([10, 10, 1])}
 AG = dr.ADFlag.Default | dr.ADFlag.AllowNoGrad
+WEIGHTS = {}
 
 
-def render_gradient(scene, params, key, spp=8, rel=1e-3):
+def weights(shape):
+    if shape not in WEIGHTS:
+        WEIGHTS[shape] = np.random.RandomState(0).uniform(0.0, 1.0, shape).astype(np.float32)
+    return WEIGHTS[shape]
+
+
+def objective(img):
+    """The objective of the gradient phase (single precision, Dr.Jit)."""
+    return dr.mean(img * mi.TensorXf(weights(tuple(dr.shape(img)))), axis=None)
+
+
+def objective64(img):
+    """The same objective summed in double precision: a finite difference reads changes of about 1e-6 of it, below
+    single precision's rounding of the sum."""
+    a = np.array(img, dtype=np.float64)
+    return float((a * weights(a.shape)).mean())
+
+
+def big_plane_scene(camera_path, integrator):
+    return plane_scene(camera_path, integrator, textured, distance=2.0, size=20)
+
+
+def render_ad(scene, params, key, spp=16):
+    """The gradient of the objective in `params[key]` (an array), or the exception the render raises."""
     val = params[key]
     dr.enable_grad(val); params.update()
-    dr.backward(dr.mean(mi.render(scene, params, spp=spp, seed=7)), flags=AG)
-    g = np.array(dr.grad(val)).ravel(); dr.disable_grad(val)
-    i = int(np.argmax(np.abs(g)))
+    try:
+        dr.backward(objective(mi.render(scene, params, spp=spp, seed=7, seed_grad=8)), flags=AG)
+        return np.array(dr.grad(val)).ravel(), None
+    except Exception as ex:  # noqa: BLE001
+        return None, ex
+    finally:
+        dr.disable_grad(val); params.update()
+
+
+def render_fd(scene, params, key, i, rel, spp=16):
+    """The central finite difference of the objective in entry i of `params[key]`, at the gradient phase's samples."""
+    val = params[key]
     x = np.array(val).ravel().astype(np.float64)
     h = rel * max(abs(x[i]), 1e-6)
     e = np.zeros_like(x); e[i] = h
     T = type(val)
-    params[key] = T(x + e); params.update(); fp = float(np.array(dr.mean(mi.render(scene, params, spp=spp, seed=7))).ravel()[0])
-    params[key] = T(x - e); params.update(); fm = float(np.array(dr.mean(mi.render(scene, params, spp=spp, seed=7))).ravel()[0])
+    params[key] = T(x + e); params.update(); fp = objective64(mi.render(scene, params, spp=spp, seed=8))
+    params[key] = T(x - e); params.update(); fm = objective64(mi.render(scene, params, spp=spp, seed=8))
     params[key] = T(x); params.update()
-    return g[i], (fp - fm) / (2 * h)
+    return (fp - fm) / (2 * h)
 
 
-scene = plane_scene(cam_file("spline_radial"), "path", smooth, distance=2.0)
-params = mi.traverse(scene)
-for key in ("sensor.lens.controls_x", "sensor.lens.controls_y", "sensor.vignetting.control_points"):
-    g, fd = render_gradient(scene, params, key)
-    check(f"d/d {key} through a path render", abs(g - fd) <= 0.05 * abs(fd) and abs(fd) > 0, f"AD {g:.4e}, FD {fd:.4e}")
-for key in ("sensor.aperture_radius", "sensor.focus.parameters"):
-    g, fd = render_gradient(scene, params, key, rel=0.05)
-    print(f"INFO d/d {key} through a path render (not asserted): AD {g:.4e}, FD {fd:.4e}")
+# the defocus parameters on a 50 mm aperture (spline_radial's, widened: a blur of about a pixel and a half on the plane)
+wide = edited("wide_aperture", lambda r: r["aperture"].update(radius=50.0), source=json.load(open(cam_file("spline_radial"))))
+CASES = [(wide, "sensor.aperture_radius", 1e-2), (wide, "sensor.focus.parameters", 1e-2)] + \
+        [(cam_file("spline_radial"), "sensor." + k, 1e-3) for k in ("lens.controls_x", "lens.controls_y", "lens.controls_z", "vignetting.control_points")]
+FD = {}
+for integrator in ("path", "direct_projective"):
+    for camera_path, key, rel in CASES:
+        scene = big_plane_scene(camera_path, integrator)
+        params = mi.traverse(scene)
+        g, ex = render_ad(scene, params, key)
+        if g is None:
+            check(f"d/d {key} through a {integrator} render", False, f"{type(ex).__name__}: {str(ex).splitlines()[0][:90]}")
+            continue
+        i = int(np.argmax(np.abs(np.nan_to_num(g))))
+        fd = render_fd(scene, params, key, i, rel)
+        FD[key] = (i, fd)
+        check(f"d/d {key} through a {integrator} render", abs(g[i] - fd) <= 0.05 * abs(fd) and fd != 0, f"AD {g[i]:.4e}, FD {fd:.4e}")
 
+# the radiative backpropagation integrators do not differentiate the camera (pinned, so a Mitsuba that changes it is seen):
+# prb and prb_basic raise (the camera's gradient never reaches their differential phase); prbvolpath drops the
+# lens's, aperture's and focus surface's gradients and doubles the vignetting's
+for integrator, says in (("prb", "is not attached to the AD graph"), ("prb_basic", "does not depend on the input variable")):
+    raised = []
+    for camera_path, key, _ in CASES:
+        scene = big_plane_scene(camera_path, integrator)
+        g, ex = render_ad(scene, mi.traverse(scene), key)
+        raised.append(g is None and says in "".join(str(e) for e in _chain(ex)))
+    check(f"{integrator} refuses a camera parameter's gradient (\"{says}\")", all(raised), f"{sum(raised)} of {len(raised)}")
+for camera_path, key, rel in CASES:
+    scene = big_plane_scene(camera_path, "prbvolpath")
+    params = mi.traverse(scene)
+    g, ex = render_ad(scene, params, key)
+    if g is None:
+        check(f"prbvolpath's d/d {key}", False, f"{type(ex).__name__}")
+    elif key.endswith("vignetting.control_points"):
+        i = FD[key][0]
+        fd = render_fd(scene, params, key, i, rel)
+        check(f"prbvolpath doubles d/d {key}", abs(g[i] / fd - 2) <= 0.05, f"AD {g[i]:.4e}, FD {fd:.4e}")
+    else:
+        check(f"prbvolpath drops d/d {key}", float(np.abs(np.nan_to_num(g)).max()) == 0.0 and FD[key][1] != 0,
+              f"AD 0 where the path render's FD is {FD[key][1]:.4e}")
+
+# a scene parameter with the exported camera fixed: every integrator, the radiative backpropagation ones included
 for integrator in ("prb", "prbvolpath"):
     scene = plane_scene(cam_file("spline_radial"), integrator, {"type": "rgb", "value": [0.5, 0.5, 0.5]}, distance=2.0)
     params = mi.traverse(scene)

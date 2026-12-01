@@ -37,7 +37,7 @@ import VisualGeometryToolkitIO as VgtkIO
 using JSON: JSON
 using StaticArrays: SVector
 using FlexUnits: Units
-using VisualGeometryToolkitCore: PixelFrame, BaseQuantity, BoundedCamera, SplineLens, extent, clamped_knots, tag_of, has_units, m, mm
+using VisualGeometryToolkitCore: PixelFrame, BaseQuantity, BoundedCamera, extent, clamped_knots, tag_of, has_units, m, mm
 using VisualGeometryToolkitIO: VgioStyle, Record, KindSpec
 using VisualRadiometryToolkitCore: AbstractVignetting, TensorProductVignetting, RadialVignetting, LogVignetting, log_spline,
     VIGNETTING_TAGS, RADIAL_CHART_TAGS, ProjectiveChart, radial_chart, field_radius, knot_vectors, spline_degree, control_points, with_control_points,

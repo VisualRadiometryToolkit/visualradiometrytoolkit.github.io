@@ -125,15 +125,18 @@ function JSON.lower(s::VgioStyle{<:Units}, c::RadiometricCameraModel)
 end
 # The record is the camera's double-precision model: what a reader (this package's `load`, the Mitsuba sensor) evaluates
 # is what the camera in memory evaluates. A camera in another element type (a device copy, `convert_eltype(Float32, …)`,
-# whose focus surface keeps the coefficients it was converted with) is refused, naming the double-precision camera.
+# whose focus surface keeps the coefficients it was converted with) is refused, naming the double-precision camera. The
+# geometric camera is asked through VisualGeometryToolkitCore's `convert_eltype`, which every camera model answers (a
+# central `CameraModel` of either intrinsics, a `NoncentralSplineModel`): it is double precision when its Float64 copy
+# is a value of its own type.
 function _check_double(c::RadiometricCameraModel)
-    lens = VgtkCore.model(geometric(c)).lens
-    parts = ("the aperture radius" => typeof(aperture_radius(c)), "the focus surface" => eltype(values(focus(c))),
-             "the geometric camera's K" => eltype(VgtkCore.model(geometric(c)).intrinsics.K),
-             "the spline lens's controls" => (lens isa SplineLens ? eltype(eltype(lens.backward.controls)) : Float64),
-             "the vignetting" => (c.vignetting isa NoVignetting ? Float64 : eltype(control_points(c.vignetting))))
-    for (what, T) in parts
-        T === Float64 || throw(ArgumentError(
+    g = VgtkCore.model(geometric(c))
+    parts = ("the aperture radius" => (typeof(aperture_radius(c)), Float64),
+             "the focus surface" => (eltype(values(focus(c))), Float64),
+             "the geometric camera" => (typeof(g), typeof(VgtkCore.convert_eltype(Float64, g))),
+             "the vignetting" => c.vignetting isa NoVignetting ? (Float64, Float64) : (eltype(control_points(c.vignetting)), Float64))
+    for (what, (T, D)) in parts
+        T === D || throw(ArgumentError(
             "save: a radiometric camera record holds the camera's double-precision model; $(what) is $(T): export the Float64 camera"))
     end
     return nothing

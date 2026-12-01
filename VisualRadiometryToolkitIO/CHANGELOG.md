@@ -14,10 +14,11 @@ The export of a radiometric camera to a renderer outside Julia, and a Mitsuba 3 
   path)`; the kind's table `RADIOMETRIC_CAMERA_KIND` and the body's `RADIOMETRIC_CAMERA_BODY`; its JSON Schema.
 - **The Mitsuba 3 sensor** `vrtk_radiometric` (`mitsuba/vrtk_sensor.py`, Python and Dr.Jit; its path
   `mitsuba_sensor_plugin()`): a film sample and an aperture sample to the camera's ray, the vignetting as the ray's
-  weight, a box pixel filter (another filter is refused); its rays are differentiable in the camera's parameters,
-  and so is a render with the `path` and `direct_projective` integrators (the radiative backpropagation integrators
-  differentiate the scene with the camera fixed, not the camera). It refuses a record it cannot honour (an unknown
-  key, layout or size). It is a second implementation of the
+  weight, a box pixel filter (another filter is refused), ray differentials of one pixel (a film crop or none); its rays
+  are differentiable in the camera's parameters, and so is a render with the `path` and `direct_projective` integrators
+  (the radiative backpropagation integrators differentiate the scene with the camera fixed, not the camera: the guide
+  states, and the test pins, what they do). It refuses a record it cannot honour (an unknown key, layout or size, a
+  focus system that is not its nodes'). It is a second implementation of the
   camera's evaluation (the owner's exception to the one-implementation rule, 2026-12-01), held to
   VisualRadiometryToolkitCore ray by ray by the test `mitsuba sensor: per-pixel cross-check`.
 - `examples/mitsuba_render.jl` and `mitsuba/render_plane.py`: export a camera and render a textured plane through it.

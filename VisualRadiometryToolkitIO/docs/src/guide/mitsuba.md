@@ -43,7 +43,11 @@ differs from the rebuilt one in any row by more than 1e-9 of that row's
 largest entry (the weights' rows are many orders below the affine rows), or
 whose stated system evaluates the surface, on a 9 × 9 grid of the image and at
 the nodes, more than 1e-9 of the largest nodal value away from the rebuilt
-one.
+one. The sensor verifies the stated system on reading without solving one:
+every surface it gives must interpolate its nodal values and meet the thin
+plate spline's side conditions (with A = [U(pᵢ, pⱼ) | 1 xᵢ yᵢ], A · system = I
+and [1 x y]ᵀ · w = 0), each entry to 1e-9 of the sum of its products' sizes;
+a system that is not its nodes' is refused.
 
 The record is the camera's double-precision model, and holds only what a
 reader rebuilds exactly: a camera in another element type (a device copy) is
@@ -112,14 +116,20 @@ by name. A lens coverage and a sensor pitch in the camera body are not read
 it does not read, in any minor version (a later minor version without new keys
 is read); another pixel frame (the sensor reads COLMAP pixels), lattice layout
 or matrix layout; a focus system, nodal-value list or tensor-product knot
-vector whose size does not fit; a film of another size than the camera's
+vector whose size does not fit; a focus system that is not the spline system
+of its nodes; a film of another size than the camera's
 image; a reconstruction filter other than the box. A relative `filename` is
 resolved through Mitsuba's file resolver (the scene's search path).
 
-**What the sensor is not.** It generates rays (`sample_ray`) and nothing else:
-it has no ray differentials (Mitsuba's default, so texture lookups are not
-filtered by a ray's footprint, crop or none), and no `sample_direction` or
-`eval`, so integrators that connect paths to the sensor (the particle tracer,
+**Ray differentials.** `sample_ray_differential` gives the rays of the
+sensor positions one pixel to the right and one pixel down, from the same
+aperture point: a pixel's footprint, with a film crop or without (Mitsuba's
+default steps 1/film size in the crop's sample space, a footprint of crop
+size / film size pixels). Where the camera does not image a neighbour (an
+absent spline node), that differential is the ray itself.
+
+**What the sensor is not.** It has no `sample_direction` or `eval`, so
+integrators that connect paths to the sensor (the particle tracer,
 bidirectional methods) do not work with it.
 
 **Parameters and gradients.** The sensor's parameters are Dr.Jit arrays in
@@ -136,20 +146,24 @@ changes the rays. What is differentiable, checked against finite differences
 - the rays themselves: `sample_ray`'s origin, direction and weight in every
   parameter;
 - a render with the `path` or `direct_projective` integrator (Dr.Jit's
-  automatic differentiation through the whole render): the spline lens's
-  controls and the vignetting's control points;
+  automatic differentiation through the whole render), in every parameter:
+  the aperture radius, the focus surface's nodal values, the spline lens's
+  three control components and the vignetting's control points;
 - a scene parameter (a material, a medium) with the exported camera fixed,
   with any integrator, `prb` and `prbvolpath` included: the camera generates
   the rays and is not itself differentiated — the use of an exported camera to
   estimate a scene.
 
 Not differentiable: the camera's parameters through the radiative
-backpropagation integrators (`prb`, `prb_basic`, `prbvolpath`). They generate
-their rays with gradients suspended: enabling a gradient on a sensor parameter
-fails inside `prb` and `prb_basic` and is dropped (or, for the vignetting,
-wrong) in `prbvolpath`. Differentiating the camera through radiative
-backpropagation would need an integrator that keeps the ray generation in the
-gradient.
+backpropagation integrators (`prb`, `prb_basic`, `prbvolpath`), which
+generate their rays with gradients suspended. With a camera parameter's
+gradient enabled, `prb` raises ("not attached to the AD graph") and so does
+`prb_basic` ("does not depend on the input variable(s)"); `prbvolpath`
+renders, with a gradient of 0 for the lens, the aperture and the focus
+surface and twice the true gradient for the vignetting. The test pins this
+behaviour (Mitsuba 3.9.1), so a release that changes it is seen.
+Differentiating the camera through radiative backpropagation would need an
+integrator that keeps the ray generation in the gradient.
 
 ## The cross-check
 

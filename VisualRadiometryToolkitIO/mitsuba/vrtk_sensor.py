@@ -26,14 +26,23 @@ toolkit's one-implementation rule. It evaluates in double precision (Dr.Jit ``Fl
 the Julia code, and VisualRadiometryToolkitIO's test ``mitsuba sensor: per-pixel cross-check`` compares it ray by ray
 with VisualRadiometryToolkitCore on a grid of sensor positions and aperture samples. Every model parameter (the lens
 controls, the focus surface's nodal values, the vignetting's control points, the aperture radius) is a Dr.Jit array
-reachable through ``mi.traverse`` (``params.update()`` changes the rays). The rays are differentiable in them; a render
-is, with the ``path`` and ``direct_projective`` integrators (automatic differentiation through the whole render). The
-radiative backpropagation integrators (``prb``, ``prb_basic``, ``prbvolpath``) generate their rays with gradients
-suspended: they differentiate the scene with the camera fixed, never the camera (``selftest.py`` checks both).
+reachable through ``mi.traverse`` (``params.update()`` changes the rays). The rays are differentiable in them, and so
+is a render with the ``path`` and ``direct_projective`` integrators (automatic differentiation through the whole render),
+in every parameter group. The radiative backpropagation integrators generate their rays with gradients suspended and do
+not differentiate the camera: ``prb`` and ``prb_basic`` raise when a camera parameter's gradient is enabled, and
+``prbvolpath`` drops the lens's, aperture's and focus surface's gradients and doubles the vignetting's. They differentiate
+the scene with the camera fixed. ``selftest.py`` checks all of it against finite differences (the radiative
+backpropagation behaviour is pinned, so a Mitsuba that changes it is seen).
+
+The focus surface is evaluated from the record's ``system`` without solving one; the sensor verifies it on reading (every
+surface it gives interpolates its nodal values and meets the thin plate spline's side conditions, to 1e-9 of the
+entries' scale) and refuses a system that is not its nodes'.
 
 The film's reconstruction filter must be the box filter (``{"type": "box"}``, no border): a pixel is its footprint's
-mean; another filter is refused. The sensor has no ray differentials and no ``sample_direction``/``eval``: integrators
-that connect paths to the sensor (the particle tracer, bidirectional methods) do not work with it.
+mean; another filter is refused. Its ray differentials (``sample_ray_differential``) are the rays of the sensor positions
+one pixel to the right and one pixel down, from the same aperture point: a pixel's footprint, with a film crop or without
+(Mitsuba's default steps 1/film size in the crop's sample space: crop size / film size pixels). It has no ``sample_direction``/``eval``:
+integrators that connect paths to the sensor (the particle tracer, bidirectional methods) do not work with it.
 
 Supported geometric cameras: a spline lens (VisualGeometryToolkitCore's ``SplineLens``) and the plain perspective
 lens (a pinhole, lens record ``{"perspective": []}``); any other lens record is refused by name, and so is any key the
@@ -227,6 +236,7 @@ class RadiometricCamera:
             raise ValueError(f"vrtk_radiometric: the focus surface has {N} nodes (at least 3), as many parameters "
                              f"({len(f['parameters'])} given) and an (N + 3) × N system "
                              f"({len(self.focus_system)} rows of {sorted({len(r) for r in self.focus_system})} given)")
+        _check_focus_system(self.focus_nodes, self.focus_system)
         self.focus_parameters = mi.Float64([_float(t) for t in f["parameters"]])
 
     def focus_coefficients(self):
@@ -284,6 +294,33 @@ class RadiometricCamera:
         if self.vignetting is not None:
             out["vignetting.control_points"] = self.vignetting.P
         return out
+
+
+_SYSTEM_RTOL = 1e-9
+
+
+def _check_focus_system(nodes, system):
+    """Refuse a focus `system` that is not the thin plate spline system of `nodes`. The sensor evaluates the surface from
+    the stated system without solving one; the system is the nodes' exactly when every surface it gives interpolates its
+    nodal values and its weights meet the side conditions: with A = [U(pᵢ, pⱼ) | 1 xᵢ yᵢ] (N × (N + 3)) and S = system,
+    A·S = I and [1 x y]ᵀ·S_w = 0. Each entry is checked against 1e-9 of the sum of its products' sizes (|A|·|S|), the
+    scale its rounding has. This verifies the stated system; it does not re-solve it."""
+    import numpy as np
+    P = np.array(nodes, dtype=np.float64)
+    S = np.array(system, dtype=np.float64)
+    N = len(P)
+    r2 = ((P[:, None, :] - P[None, :, :]) ** 2).sum(axis=2)
+    U = np.where(r2 > 0, r2 * np.log(np.where(r2 > 0, r2, 1.0)) / 2, 0.0)
+    A = np.hstack([U, np.ones((N, 1)), P])
+    side = np.vstack([np.ones(N), P[:, 0], P[:, 1]])
+    for what, M, target, scale in (("interpolates its nodal values", A @ S, np.eye(N), np.abs(A) @ np.abs(S)),
+                                   ("meets the side conditions", side @ S[:N], np.zeros((3, N)), np.abs(side) @ np.abs(S[:N]))):
+        bad = np.abs(M - target) > _SYSTEM_RTOL * scale
+        if bad.any() or not np.isfinite(M).all():
+            i, k = np.argwhere(bad | ~np.isfinite(M))[0]
+            raise ValueError(f"vrtk_radiometric: the focus surface's `system` is not the spline system of its nodes: the surface "
+                             f"of nodal value {k + 1} {what} only to {abs(M[i, k] - target[i, k]):.3e} at entry {i + 1}, "
+                             f"more than {_SYSTEM_RTOL} of its scale {scale[i, k]:.3e}")
 
 
 def _continued_window(g, n):
@@ -478,14 +515,37 @@ class RadiometricSensor(mi.Sensor):
         return mi.Point2d(float(off[0]) + mi.Float64(position_sample.x) * float(cs[0]),
                           float(off[1]) + mi.Float64(position_sample.y) * float(cs[1]))
 
-    def sample_ray(self, time, wavelength_sample, position_sample, aperture_sample, active=True):
-        wavelengths, wav_weight = self.sample_wavelengths(dr.zeros(mi.SurfaceInteraction3f), wavelength_sample, active)
-        p = self.sensor_position(position_sample)
-        a_hat = mi.warp.square_to_uniform_disk_concentric(aperture_sample)
-        a, d, V, valid = self.camera.rays(p, mi.Point2d(a_hat))
-        o_cam = mi.Point3f(mi.Point3d(a) * self.scale)
+    def _world_ray(self, p, a_hat):
+        """The world ray (single precision, Mitsuba's) of the sensor positions `p` from the unit disc points `a_hat`:
+        origin, unit direction, the vignetting V(p) and whether the camera images p."""
+        a, d, V, valid = self.camera.rays(p, a_hat)
         T = self.m_to_world
-        ray = mi.Ray3f(T @ o_cam, dr.normalize(T @ mi.Vector3f(d)), time, wavelengths)
+        return T @ mi.Point3f(mi.Point3d(a) * self.scale), dr.normalize(T @ mi.Vector3f(d)), V, valid
+
+    def sample_ray(self, time, sample1, sample2, sample3, active=True):
+        # Mitsuba's names (its Python integrators give them by keyword): sample1 the wavelength sample, sample2 the film
+        # position sample, sample3 the aperture sample
+        wavelengths, wav_weight = self.sample_wavelengths(dr.zeros(mi.SurfaceInteraction3f), sample1, active)
+        p = self.sensor_position(sample2)
+        a_hat = mi.Point2d(mi.warp.square_to_uniform_disk_concentric(sample3))
+        o, d, V, valid = self._world_ray(p, a_hat)
+        weight = wav_weight * mi.Float(dr.select(valid & active, V, 0.0))
+        return mi.Ray3f(o, d, time, wavelengths), weight
+
+    def sample_ray_differential(self, time, sample1, sample2, sample3, active=True):
+        """The ray of `sample_ray` and its differentials: the rays of the sensor positions one pixel to the right and one
+        pixel down (p + (1, 0) and p + (0, 1), COLMAP pixels: a pixel's footprint, crop or none) from the same aperture
+        point. Where the camera does not image a neighbour (an absent spline node), that differential is the ray itself."""
+        wavelengths, wav_weight = self.sample_wavelengths(dr.zeros(mi.SurfaceInteraction3f), sample1, active)
+        p = self.sensor_position(sample2)
+        a_hat = mi.Point2d(mi.warp.square_to_uniform_disk_concentric(sample3))
+        o, d, V, valid = self._world_ray(p, a_hat)
+        ox, dx, _, vx = self._world_ray(mi.Point2d(p.x + 1.0, p.y), a_hat)
+        oy, dy, _, vy = self._world_ray(mi.Point2d(p.x, p.y + 1.0), a_hat)
+        ray = mi.RayDifferential3f(mi.Ray3f(o, d, time, wavelengths))
+        ray.o_x, ray.d_x = dr.select(vx, ox, o), dr.select(vx, dx, d)
+        ray.o_y, ray.d_y = dr.select(vy, oy, o), dr.select(vy, dy, d)
+        ray.has_differentials = True
         weight = wav_weight * mi.Float(dr.select(valid & active, V, 0.0))
         return ray, weight
 

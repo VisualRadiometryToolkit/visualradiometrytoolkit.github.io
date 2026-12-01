@@ -126,3 +126,30 @@ end
         @test_throws r"not a kind of VisualRadiometryToolkitIO" VgtkIO.validate_record(Val(:vrtk), joinpath(dir, "rule.json"), "vrtk/light_rig/v1.0")
     end
 end
+
+@testitem "radiometric camera: a non-central geometric camera saves and loads; its single-precision copy is refused" setup = [VRIoFixtures, RadiometricCameras] begin
+    using VisualRadiometryToolkitCore: RadiometricCameraModel
+    import VisualGeometryToolkitCore as VgtkCore
+    # the double-precision check asks every camera model, not only a central CameraModel: a NoncentralSplineModel (a body
+    # with a `type`, which VisualGeometryToolkitIO writes and the Mitsuba sensor refuses by name) is the record's camera
+    c = last(test_cameras()[1])                    # spline_log_projective
+    g = c.geometric
+    m = VgtkCore.model(g)
+    d = m.lens.backward
+    nc = VgtkCore.NoncentralSplineModel(m.intrinsics, d, VgtkCore.ChartSpline(d.area, fill(SVector(1.0e-3, -2.0e-3, 0.0), size(d.controls)));
+                                        present = m.lens.present)
+    cn = RadiometricCameraModel(VgtkCore.BoundedCamera(nc, VgtkCore.extent(g)), c.focus, c.aperture_radius, c.vignetting)
+    mktempdir() do dir
+        save(joinpath(dir, "nc.json"), cn)
+        r = load(RadiometricCameraModel, joinpath(dir, "nc.json"))
+        rm = VgtkCore.model(r.geometric)
+        @test rm isa VgtkCore.NoncentralSplineModel
+        held = m.lens.present                       # the held nodes (the file holds no other)
+        @test rm.present == held && rm.directions.controls[held] == nc.directions.controls[held] && rm.points.controls[held] == nc.points.controls[held]
+        @test r.focus.t̂_i == c.focus.t̂_i && r.vignetting == c.vignetting && r.aperture_radius == c.aperture_radius
+        n32 = RadiometricCameraModel(VgtkCore.BoundedCamera(VgtkCore.convert_eltype(Float32, nc), VgtkCore.extent(g)), c.focus, c.aperture_radius, c.vignetting)
+        @test_throws r"the geometric camera is .*Float32" save(joinpath(dir, "nc32.json"), n32)
+        c32 = RadiometricCameraModel(VgtkCore.convert_eltype(Float32, g), c.focus, c.aperture_radius, c.vignetting)
+        @test_throws r"the geometric camera is .*Float32" save(joinpath(dir, "c32.json"), c32)
+    end
+end
