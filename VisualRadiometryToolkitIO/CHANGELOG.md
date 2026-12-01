@@ -1,6 +1,6 @@
 # VisualRadiometryToolkitIO changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 The export of a radiometric camera to a renderer outside Julia, and a Mitsuba 3 sensor that renders through it.
 
