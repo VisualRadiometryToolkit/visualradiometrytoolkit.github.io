@@ -28,9 +28,5 @@ StaticArrays = "1.9.24"
 VisualGeometryToolkitCore = "0.14"
 julia = "1.13"
 
-[sources]
-# TEMPORARY: solve branch; remove when Core 0.14 etc. are registered
-VisualGeometryToolkitCore = {path = "/home/jbpritts/src/_wt-solve-core014/VisualGeometryToolkitCore"}
-
 [workspace]
 projects = ["test", "docs"]
