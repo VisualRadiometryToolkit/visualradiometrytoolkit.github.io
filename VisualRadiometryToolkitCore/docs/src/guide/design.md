@@ -36,7 +36,7 @@ things that change how much light a pixel collects, and an extension point:
 | `focus` | the focus surface, a [`VisualRadiometryToolkitCore.Focus`](@ref): the inverse focus distance along each chief ray, a thin plate spline over the sensor | a `Focus`, or a distance in metres (the surface focused at that distance everywhere) |
 | `aperture_radius` | the radius of the aperture disc, in metres; its quadrature is a [`VisualRadiometryToolkitCore.ApertureQuadrature`](@ref) | a number; it has no default, because it is a physical statement about the camera |
 | `vignetting` | the attenuation across the sensor, an [`AbstractVignetting`](@ref) | a field, or nothing: the default is [`NoVignetting`](@ref) |
-| `spectral_sensitivity` | an extension point for the camera's per-channel spectral sensitivity, an [`AbstractSpectralSensitivity`](@ref) | nothing: the default, and currently the only implementation, is [`NoSpectralSensitivity`](@ref), the camera modelled per colour channel |
+| `spectral_sensitivity` | an extension point for the camera's per-channel spectral sensitivity, an [`AbstractSpectralSensitivity`](@ref) | nothing: the default, and currently the only implementation, is [`BroadbandSensitivity`](@ref): each colour channel one effective broadband measurement, the spectrum integrated out |
 
 Each part is replaced by value (`with_geometric`, `with_focus`,
 `with_aperture_radius`, `with_vignetting`, `with_spectral_sensitivity`); the image size is the geometric

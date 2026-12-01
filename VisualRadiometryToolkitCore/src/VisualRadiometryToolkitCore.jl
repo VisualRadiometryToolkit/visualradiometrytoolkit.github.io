@@ -14,8 +14,9 @@ follows its conventions; nothing there depends on this.
 - A camera's focus surface: [`Focus`](@ref), the inverse focus distance along each
   chief ray as a thin plate spline.
 - A camera's spectral sensitivity: [`AbstractSpectralSensitivity`](@ref), an extension
-  point for a camera's per-channel spectral sensitivity; [`NoSpectralSensitivity`](@ref)
-  (the default, and currently the only implementation) models the camera per colour channel.
+  point for a camera's per-channel spectral sensitivity; [`BroadbandSensitivity`](@ref)
+  (the default, and currently the only implementation) models each colour channel as one
+  effective broadband measurement, the spectrum integrated out.
 - The radiometric camera, one object: [`RadiometricCameraModel`](@ref), a geometric
   camera with its focus surface, aperture radius, vignetting and spectral sensitivity, and its
   back-projection from the aperture disc (`backproject(camera, 𝐩, 𝐚)`, the paper's `π̂⁻¹`; `world_ray`).
@@ -65,7 +66,7 @@ public AbstractRadialChart, LinearChart, ProjectiveChart, EquisolidChart, RADIAL
 export EnvironmentLight, SphericalHarmonicMap   # the scene's light: radiance from every direction on a sphere about a centre, in real SH (scene/lights.jl)
 public radiance, exit_direction, radiance_map, coefficients, with_coefficients, max_degree, sh_basis, sh_count, sh_index   # its evaluation, accessors and the SH basis
 
-export AbstractSpectralSensitivity, NoSpectralSensitivity   # a camera's per-channel spectral sensitivity: an extension point, absent by default (camera/spectral_sensitivity.jl)
+export AbstractSpectralSensitivity, BroadbandSensitivity   # a camera's per-channel spectral sensitivity: an extension point, broadband by default (camera/spectral_sensitivity.jl)
 export RadiometricCameraModel   # the radiometric camera: a geometric camera with its focus surface, aperture radius, vignetting and spectral sensitivity (camera/radiometric_camera.jl)
 export with_vignetting   # a radiometric camera's vignetting replaced: the start of a calibration
 public geometric, focus, aperture_radius, with_geometric, with_focus, with_aperture_radius, with_spectral_sensitivity   # its parts and their replacers
@@ -94,7 +95,7 @@ include("sensor/quadrature.jl")        # the quadrature rules of the image-forma
 # The camera's parts ---------------------------------------------------------
 include("camera/vignetting.jl")        # the vignetting fields and their protocol; NoVignetting, the absent one
 include("camera/focus.jl")             # the focus surface and its host-side solver
-include("camera/spectral_sensitivity.jl") # the spectral sensitivity: an extension point; NoSpectralSensitivity, the absent one
+include("camera/spectral_sensitivity.jl") # the spectral sensitivity: an extension point; BroadbandSensitivity, the default
 include("camera/radiometric_camera.jl") # the radiometric camera and its back-projection from the aperture
 
 # The scene's light -----------------------------------------------------------

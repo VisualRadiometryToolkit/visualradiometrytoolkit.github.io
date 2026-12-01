@@ -10,7 +10,7 @@ A [`RadiometricCameraModel`](@ref) is one object: a geometric camera of
 VisualGeometryToolkitCore (`geometric`), a focus surface, an aperture radius
 a vignetting and a spectral sensitivity. Composed from a geometric camera it
 has [`NoVignetting`](@ref) unless one is stated, and
-[`NoSpectralSensitivity`](@ref). Its camera-frame maps are the
+[`BroadbandSensitivity`](@ref). Its camera-frame maps are the
 unit chief direction (`chief_direction`), the focus point `focus_point` on
 the Petzval surface (the paper's `𝔣(𝐩)`) and the radiometric back-projection
 (the paper's `π̂⁻¹(𝐩, 𝐚)`), the direction of the ray from the aperture point `𝐚`
@@ -38,8 +38,10 @@ Filter = t -> t !== VisualRadiometryToolkitCore && t !== VisualRadiometryToolkit
 ## Spectral sensitivity
 
 An extension point for a camera's per-channel spectral sensitivity.
-[`NoSpectralSensitivity`](@ref), the default and currently the only
-implementation, means the camera is modelled per colour channel.
+[`BroadbandSensitivity`](@ref), the default and currently the only
+implementation, models each colour channel as one effective broadband
+measurement, the spectrum integrated out; it does not mean the camera has no
+spectral sensitivity.
 
 ```@autodocs
 Modules = [VisualRadiometryToolkitCore]

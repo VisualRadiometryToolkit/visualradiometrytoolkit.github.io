@@ -83,15 +83,15 @@ end
     @test with_vignetting(cf, NoVignetting()) === c
 end
 
-@testitem "radiometric camera: NoSpectralSensitivity is the default" setup = [PixelCameras] begin
+@testitem "radiometric camera: BroadbandSensitivity is the default" setup = [PixelCameras] begin
     using Test
     using VisualRadiometryToolkitCore: Focus, with_spectral_sensitivity, with_vignetting
     using StaticArrays: SVector
     import VisualGeometryToolkitCore as VgtkCore
 
     lens = cam(VgtkCore.Lens(VgtkCore.DoubleSphere(0.25, 0.4)), 30.0, (12.0, 12.0), 24, 24)
-    s = NoSpectralSensitivity()
-    @test s isa AbstractSpectralSensitivity && Base.issingletontype(NoSpectralSensitivity) && sizeof(s) == 0
+    s = BroadbandSensitivity()
+    @test s isa AbstractSpectralSensitivity && Base.issingletontype(BroadbandSensitivity) && sizeof(s) == 0
     # the composed camera, the positional camera of four parts and the one of five are the same value
     c = RadiometricCameraModel(lens; focus = 1.5, aperture_radius = 0.0386)
     @test c.spectral_sensitivity === s
@@ -99,9 +99,11 @@ end
     @test RadiometricCameraModel(lens; focus = 1.5, aperture_radius = 0.0386, spectral_sensitivity = s) === c
     # no larger, still isbits; the type of four parameters names it as before
     @test isbits(c) && c isa RadiometricCameraModel{<:Any, <:Any, Float64, NoVignetting}
-    @test c isa RadiometricCameraModel{<:Any, <:Any, Float64, NoVignetting, NoSpectralSensitivity}
+    @test c isa RadiometricCameraModel{<:Any, <:Any, Float64, NoVignetting, BroadbandSensitivity}
     # replaced by value, carried through the other parts' replacers
     @test with_spectral_sensitivity(c, s) === c
     flat = TensorProductVignetting((4, 4), VgtkCore.Rect(0, 0, 24, 24); degree = 2)
     @test with_vignetting(c, flat).spectral_sensitivity === s
+    # renamed in 0.3.0 with no alias: the former name (spelled in fragments, as the retired-name list spells it) is gone
+    @test !isdefined(VisualRadiometryToolkitCore, Symbol("No" * "SpectralSensitivity"))
 end

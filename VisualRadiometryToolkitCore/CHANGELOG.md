@@ -1,5 +1,18 @@
 # VisualRadiometryToolkitCore changelog
 
+## 0.3.0
+
+Breaking: one name changes; no number changes.
+
+### Changed
+
+- `NoSpectralSensitivity` is renamed `BroadbandSensitivity`. The default spectral sensitivity of a
+  `RadiometricCameraModel` does not mean the camera has no spectral sensitivity: it models each colour channel as one
+  effective broadband measurement, the spectrum integrated out. `AbstractSpectralSensitivity` stays the extension
+  point for a camera's per-channel spectral sensitivity, and `BroadbandSensitivity()` its default and currently only
+  implementation. No alias: the old name is gone (VisualGeometryToolkitCore's `RETIRED_NAMES`). Migration: replace
+  `NoSpectralSensitivity` with `BroadbandSensitivity`.
+
 ## 0.2.1
 
 Non-breaking; no number changes.

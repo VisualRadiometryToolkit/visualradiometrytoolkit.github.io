@@ -2,8 +2,8 @@
 # Spectral sensitivity — an extension point of a radiometric camera
 # =============================================================================
 #
-# `NoSpectralSensitivity` is the default, and currently the only implementation: the camera is modelled per colour channel
-# (a singleton with no parameters, compiled away).
+# `BroadbandSensitivity` is the default, and currently the only implementation: each colour channel is one effective
+# broadband measurement, the spectrum integrated out (a singleton with no parameters, compiled away).
 # =============================================================================
 
 """
@@ -11,24 +11,25 @@
 
 An extension point for a camera's per-channel spectral sensitivity: the part of a
 [`RadiometricCameraModel`](@ref) held in its field `spectral_sensitivity`. Implementations:
-[`NoSpectralSensitivity`](@ref), the default, and currently the only one.
+[`BroadbandSensitivity`](@ref), the default, and currently the only one.
 """
 abstract type AbstractSpectralSensitivity end
 
 """
-    NoSpectralSensitivity()
+    BroadbandSensitivity()
 
-The absent spectral sensitivity, the default of a [`RadiometricCameraModel`](@ref) and currently the only
-[`AbstractSpectralSensitivity`](@ref): the camera is modelled per colour channel. It is a singleton with no parameters, so a
-camera that holds it is no larger and stays `isbits`.
+The broadband spectral sensitivity, the default of a [`RadiometricCameraModel`](@ref) and currently the only
+[`AbstractSpectralSensitivity`](@ref): each colour channel is one effective broadband measurement, the spectrum integrated
+out. It does not mean the camera has no spectral sensitivity. It is a singleton with no parameters, so a camera that holds
+it is no larger and stays `isbits`.
 
 # Examples
 ```jldoctest
-julia> NoSpectralSensitivity() === NoSpectralSensitivity()
+julia> BroadbandSensitivity() === BroadbandSensitivity()
 true
 
-julia> isbits(NoSpectralSensitivity())
+julia> isbits(BroadbandSensitivity())
 true
 ```
 """
-struct NoSpectralSensitivity <: AbstractSpectralSensitivity end
+struct BroadbandSensitivity <: AbstractSpectralSensitivity end

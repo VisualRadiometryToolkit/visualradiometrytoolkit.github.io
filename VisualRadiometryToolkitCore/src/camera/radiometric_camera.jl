@@ -25,13 +25,13 @@
 # ---------------------------------------------------------------------------
 
 """
-    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting[, spectral_sensitivity = NoSpectralSensitivity()])
+    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting[, spectral_sensitivity = BroadbandSensitivity()])
 
 The radiometric camera as ONE object: the geometric camera π⁻¹ (`geometric`: any VisualGeometryToolkitCore camera on the sensor's
 pixels; Θ_d), the focus surface (`focus`, a [`Focus`](@ref), Θ_f), the aperture radius r (`aperture_radius`, metres), the
 vignetting V (`vignetting`, an [`AbstractVignetting`](@ref), Θ_v; [`NoVignetting`](@ref) when the camera has none) and the
 spectral sensitivity (`spectral_sensitivity`, an [`AbstractSpectralSensitivity`](@ref); by default
-[`NoSpectralSensitivity`](@ref), the camera modelled per colour channel). Every function of the camera takes it whole: a
+[`BroadbandSensitivity`](@ref), each colour channel one effective broadband measurement). Every function of the camera takes it whole: a
 photograph is the camera at a pose (camera → world, VisualGeometryToolkitCore's `EuclideanMap`),
 [`world_ray`](@ref)`(camera, pose, 𝐩, 𝐚)`.
 
@@ -45,9 +45,9 @@ struct RadiometricCameraModel{L, F <: Focus, T <: Real, V <: AbstractVignetting,
     spectral_sensitivity::S
 end
 RadiometricCameraModel(geometric, focus::Focus, aperture_radius::Real, vignetting::AbstractVignetting) =
-    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting, NoSpectralSensitivity())
+    RadiometricCameraModel(geometric, focus, aperture_radius, vignetting, BroadbandSensitivity())
 """
-    RadiometricCameraModel(geometric; focus, aperture_radius, vignetting = NoVignetting(), spectral_sensitivity = NoSpectralSensitivity())
+    RadiometricCameraModel(geometric; focus, aperture_radius, vignetting = NoVignetting(), spectral_sensitivity = BroadbandSensitivity())
 
 The radiometric camera composed from its geometric camera `geometric` (a VisualGeometryToolkitCore camera bounded by its image: a
 `BoundedCamera` of a `CameraModel` over any lens, a spline camera included; the camera's field `geometric`) by adding the three
@@ -61,8 +61,8 @@ parts a geometric camera lacks, and its spectral sensitivity:
 - `vignetting`: an [`AbstractVignetting`](@ref) on the camera's image; by default the absent one, [`NoVignetting`](@ref): V ≡ 1 with
   no parameters, which a kernel does not multiply by. A field to estimate is stated: a [`TensorProductVignetting`](@ref) or a
   [`RadialVignetting`](@ref);
-- `spectral_sensitivity`: an [`AbstractSpectralSensitivity`](@ref); by default [`NoSpectralSensitivity`](@ref), the camera
-  modelled per colour channel (currently the only implementation).
+- `spectral_sensitivity`: an [`AbstractSpectralSensitivity`](@ref); by default [`BroadbandSensitivity`](@ref), each colour
+  channel one effective broadband measurement, the spectrum integrated out (currently the only implementation).
 
 Lengths are taken in metres at construction (the camera stores plain metres, as its kernels read them). The image size is the
 geometric camera's (`extent`): it is stated once. The camera's parts are replaced one at a time by [`with_geometric`](@ref),
@@ -70,7 +70,7 @@ geometric camera's (`extent`): it is stated once. The camera's parts are replace
 """
 function RadiometricCameraModel(geometric::BoundedCamera; focus, aperture_radius = nothing, f_number = nothing,
                                 vignetting::AbstractVignetting = NoVignetting(),
-                                spectral_sensitivity::AbstractSpectralSensitivity = NoSpectralSensitivity())
+                                spectral_sensitivity::AbstractSpectralSensitivity = BroadbandSensitivity())
     (aperture_radius === nothing) == (f_number === nothing) &&
         throw(ArgumentError("RadiometricCameraModel: state the aperture once, its `aperture_radius` (a length) or its `f_number`"))
     r = aperture_radius === nothing ? _stop_radius(geometric, f_number) : strip_or_bare(VgtkCore.m, aperture_radius)

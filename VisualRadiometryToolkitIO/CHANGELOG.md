@@ -1,5 +1,11 @@
 # VisualRadiometryToolkitIO changelog
 
+## 0.1.3
+
+On VisualRadiometryToolkitCore 0.3 (`[compat]` `"0.3.0"`). Its one breaking change renames the camera's default
+spectral sensitivity (`BroadbandSensitivity`); no record of this package holds it. No public name, schema or file
+changes.
+
 ## 0.1.2
 
 On VisualGeometryToolkitCore 0.14 and VisualGeometryToolkitIO 0.12 (`[compat]` `"0.14"`, `"0.12"`): the releases
