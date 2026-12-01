@@ -172,9 +172,11 @@ check("params.update() gives the changed record's rays", float(np.abs(d1 - ref).
 
 # --- ray differentials: the rays one pixel to the right and one pixel down, with a film crop or without ---------------------
 pin = cam_file("pinhole_none")
-with open(pin) as f:
-    K = json.load(f)["camera"]["K"]
-fx, fy, cx, cy = (float(K[k]) for k in ("fx", "fy", "cx", "cy"))      # a pinhole without skew
+# K as the sensor read it (its K⁻¹; a pinhole without skew): the selftest never parses a camera body itself
+(ix, sk, ox), (_, iy, oy) = vrtk_sensor.RadiometricCamera.from_file(pin).Kinv
+assert sk == 0.0, "the pinhole fixture has no skew"
+fx, fy = 1.0 / ix, 1.0 / iy
+cx, cy = -ox * fx, -oy * fy
 
 
 def pixel(d):

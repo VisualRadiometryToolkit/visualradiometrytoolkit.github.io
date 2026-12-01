@@ -1,5 +1,11 @@
 # VisualRadiometryToolkitIO changelog
 
+## Unreleased
+
+- `mitsuba/selftest.py` takes the pinhole fixture's K from the sensor's own reading of the record (its `Kinv`) instead
+  of parsing the camera body a second time; the Mitsuba sensor stays the one Python reader of the camera body (the
+  owner's exception of 2026-12-01). No file, schema or result changes.
+
 ## 0.2.0
 
 The export of a radiometric camera to a renderer outside Julia, and a Mitsuba 3 sensor that renders through it.
