@@ -1,3 +1,17 @@
+docs-pass: e158502
+landing: this repository's `site/` (its "Get started" lead: "They require Julia 1.13.4 or later.")
+
+# Julia 1.13.4 floor: VisualRadiometryToolkitCore 0.3.1, VisualRadiometryToolkitIO 0.2.1 — at e158502
+
+- API diff since the registered versions: none. No file under src/ changed; docstrings unchanged. IO's Unreleased
+  CHANGELOG item (the Mitsuba selftest) is 0.2.1's.
+- Every statement of the required Julia version says 1.13.4: README.md, both packages' README and docs/src/index.md, the
+  landing page and the CI workflow comment.
+- Docs builds: green for both in the fresh-clone gate on Julia 1.13.4 against the VGTK patch versions (vcai job 17495);
+  the registration lint and the agent-docs check run clean (job 17491).
+
+---
+
 docs-pass: 93c35fe
 landing: this repository's `site/` (its "Get started" lead names the packages' version)
 
