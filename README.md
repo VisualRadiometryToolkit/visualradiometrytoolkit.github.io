@@ -31,7 +31,7 @@ served at <https://visualradiometrytoolkit.github.io>.
 pkg> add VisualRadiometryToolkitCore VisualRadiometryToolkitIO
 ```
 
-Julia 1.13 or later. Both packages and every dependency are in the General
+Julia 1.13.4 or later. Both packages and every dependency are in the General
 registry. Each package's README has an example.
 
 ## Working in the repository

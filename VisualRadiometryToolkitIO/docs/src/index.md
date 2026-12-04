@@ -31,7 +31,7 @@ version a published file holds still loads).
 pkg> add VisualGeometryToolkitIO VisualRadiometryToolkitCore VisualRadiometryToolkitIO StaticArrays
 ```
 
-Julia 1.13 or later. The package, VisualRadiometryToolkitCore and every
+Julia 1.13.4 or later. The package, VisualRadiometryToolkitCore and every
 dependency are in the General registry.
 VisualRadiometryToolkitCore defines the types that are saved and loaded;
 VisualGeometryToolkitIO defines the two verbs, `load` and `save`.

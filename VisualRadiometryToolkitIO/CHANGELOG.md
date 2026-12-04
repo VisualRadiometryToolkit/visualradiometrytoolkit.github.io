@@ -1,7 +1,12 @@
 # VisualRadiometryToolkitIO changelog
 
-## Unreleased
+## 0.2.1
 
+- **Julia 1.13.4 or newer** (`julia = "1.13.4"`, was `"1.13"`), the stack's one Julia floor. On Julia 1.13.0 (macOS,
+  Apple silicon) NLLSsolver 5.3.4's `updatesymA!` raises an `ArgumentError` from `Base.unaliascopy` of a
+  `StaticArrays.SizedArray` under VisualGeometryToolkitCore's Levenberg–Marquardt route; on the same runners Julia
+  1.13.4 runs it without error (RadiometricCamera 0.6.2, General #178313's review). The test and docs environments carry
+  the same floor. No API change, no record change.
 - `mitsuba/selftest.py` takes the pinhole fixture's K from the sensor's own reading of the record (its `Kinv`) instead
   of parsing the camera body a second time; the Mitsuba sensor stays the one Python reader of the camera body (the
   owner's exception of 2026-12-01). No file, schema or result changes.

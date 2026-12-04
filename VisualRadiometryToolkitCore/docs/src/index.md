@@ -41,7 +41,7 @@ and the paper's symbols stay in the paper.
 pkg> add VisualGeometryToolkitCore VisualRadiometryToolkitCore StaticArrays
 ```
 
-Julia 1.13 or later. The package and every dependency are in the General
+Julia 1.13.4 or later. The package and every dependency are in the General
 registry. VisualGeometryToolkitCore defines the geometric camera that a radiometric
 camera holds.
 
