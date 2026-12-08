@@ -2,6 +2,10 @@
 
 # Visual Radiometry Toolkit
 
+[![CI](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml/badge.svg)](https://github.com/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-visualradiometrytoolkit.github.io-blue.svg)](https://visualradiometrytoolkit.github.io)
+[![Coverage](https://codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io/branch/main/graph/badge.svg)](https://codecov.io/gh/VisualRadiometryToolkit/visualradiometrytoolkit.github.io)
+
 Julia packages for radiometric camera models: what decides how much light a
 pixel collects (vignetting, aperture, focus), as types that lift the cameras
 of the
