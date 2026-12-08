@@ -132,7 +132,7 @@ flowchart TD
       <img src="icons/radiometric.svg" alt="" width="56" height="56">
       <h3>RadiometricCamera.jl</h3>
       <p>The package of <a href="#publications">Real Cameras are Radiometric</a>: lifts any central camera model of the Visual Geometry Toolkit to a radiometric one, with a finite aperture, a free-form focus surface and a generic vignetting function, and calibrates it by inverse rendering on the RAW photosites of ordinary calibration images. Its camera model is this toolkit's: it builds on VisualRadiometryToolkitCore and VisualRadiometryToolkitIO.</p>
-      <p class="install"><code>pkg&gt; add RadiometricCamera</code> · <a href="https://github.com/prittjam/CauRegistry.jl">CauRegistry</a>, added after General (<a href="#get-started">Get started</a>); it will move to General</p>
+      <p class="install"><code>pkg&gt; add RadiometricCamera</code> · General</p>
       <p class="links"><a href="https://realcamerasareradiometric.github.io">project</a><a href="https://realcamerasareradiometric.github.io/docs/">docs</a><a href="https://github.com/RealCamerasAreRadiometric/realcamerasareradiometric.github.io">code</a></p>
     </article>
   </div>
@@ -140,13 +140,11 @@ flowchart TD
 
 <section id="get-started">
   <h2>Get started</h2>
-  <p class="lead">VisualRadiometryToolkitCore 0.3.0 and VisualRadiometryToolkitIO 0.2.0 are in the General registry. They require Julia 1.13.4 or later.</p>
+  <p class="lead">There is no meta-package: add the package for what you want to do, and its dependencies come with it. The packages require Julia 1.13.4 or later.</p>
   <div class="usecases">
     <div class="usecase">
-      <h3>Radiometric calibration today</h3>
-      <pre><code>pkg&gt; registry add General
-pkg&gt; registry add https://github.com/prittjam/CauRegistry.jl
-pkg&gt; add RadiometricCamera</code></pre>
+      <h3>Radiometric calibration</h3>
+      <pre><code>pkg&gt; add RadiometricCamera</code></pre>
     </div>
     <div class="usecase">
       <h3>The toolkit's core</h3>
@@ -157,7 +155,7 @@ pkg&gt; add RadiometricCamera</code></pre>
       <pre><code>pkg&gt; add VisualGeometryToolkitCore</code></pre>
     </div>
   </div>
-  <p class="note">There is no meta-package: add the package for what you want to do, and its dependencies come with it. Every dependency of the toolkit is in the Julia General registry.</p>
+  <p class="note">Every package of the toolkit is in the Julia General registry: no other registry is needed.</p>
 </section>
 
 <section id="publications">
